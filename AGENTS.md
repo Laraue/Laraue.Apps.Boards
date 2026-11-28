@@ -353,6 +353,39 @@ in `.ShortPaginateEFAsync(request.Pagination, ct)` (or `ShortPaginateLinq2DbAsyn
 - Core services checking a scalar (existence, a flag, a count) query just that scalar - e.g.
   `CoreRetrosService.SetVote` selects `Phase`/`VoteEndsAt`/`VotesPerUser` and looks up the caller's vote directly.
 
+## Title and description of a card from Telegram
+
+`Issue.Title` is plain text (a title shows no markdown); `Issue.Content` is markdown. A card from Telegram takes its
+title from the message and doesn't repeat it in the description (BRD-385). One rule, `IssueTitle.Split`, does it -
+change it there, not per call site.
+
+**The split** - the message text as typed, **not parsed as markdown** (`[Sim] Magti` stays `[Sim] Magti`):
+1. The title line is the first line with any text (blank lines above it are dropped). No such line: no title, text
+   kept as is.
+2. The title is that line with whitespace collapsed, cut to its first sentence when it has several (a sentence ends at
+   a period followed by whitespace and more text, so `1.2` and `example.com` don't end one; the split-off sentence
+   loses its period, a lone sentence keeps it).
+3. A title longer than `Constraints.MaxTitleLength` is cut on a word boundary with `…`, and the description keeps the
+   **whole text** - the title doesn't hold it.
+4. Otherwise the description is the rest: what follows the first sentence on the title line (as typed), then the lines
+   after it (blank lines right under a whole-line title dropped), trailing whitespace trimmed; empty means none.
+
+**Where it applies** - the description drops the title only while the title comes from the text:
+- From the split: auto-save (`EachMessage`) create and edit sync, bare `/save`, a repeated bare `/save` on a card,
+  the destination picker after either.
+- Whole text kept: `/save Some title` (`IsTitleSetExplicitly`), a title renamed by hand (an edit sync or repeated
+  `/save` keeps the title and stores the whole text), `/aisave` (the AI writes both; its title goes through
+  `IssueTitle.FromContent`, which does strip markdown a model may add), messages with no text (a document is named
+  after its file, other media `image-<date>-<chat>` on auto-save, `/save` asks for a title).
+- Web and MCP never split: they store the title and content as given.
+
+**Mechanics**: on create the Telegram service passes the split's title and description. On update it sets the whole
+text with `SetContent` and the split with `IssueUpdateRequest.SetSuggestedTitle(IssueTitleSplit)`;
+`CoreIssuesService.Update` stores the split's description only if it applies the suggested title (`ResolveTitle`), so
+a hand-set title keeps the whole text - a new Telegram path must go through these, not build the content itself. A
+suggested title is recorded in history when it changes the title in this case, since the description no longer shows
+it. Existing cards aren't backfilled; an old card is split on its next edit sync.
+
 ## AI content summarization
 
 `Services.Ai` (core): `IAiContentSummarizer`/`OpenAiCompatibleContentSummarizer` calls any OpenAI-compatible
