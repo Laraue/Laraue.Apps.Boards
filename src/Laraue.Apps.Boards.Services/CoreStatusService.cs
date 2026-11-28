@@ -1,4 +1,5 @@
-﻿using Laraue.Apps.Boards.DataAccess;
+﻿using Laraue.Apps.Boards.Common;
+using Laraue.Apps.Boards.DataAccess;
 using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Core.DataAccess.EFCore.Extensions;
 using Laraue.Core.DateTime.Services.Abstractions;
@@ -40,7 +41,7 @@ public interface ICoreStatusService
     Task ReplaceForEpic(
         long epicId,
         IReadOnlyList<EpicStatusChange> statuses,
-        Guid deleterId,
+        Actor deleter,
         CancellationToken cancellationToken);
 }
 
@@ -49,7 +50,8 @@ public sealed record EpicStatusChange(long? Id, string Name, string? Color, Stat
 public class CoreStatusService(
     DatabaseContext context,
     IDateTimeProvider dateTimeProvider,
-    ICoreEpicStateService epicStateService)
+    ICoreEpicStateService epicStateService,
+    ICoreIssuesService issuesService)
     : ICoreStatusService
 {
     public async Task<long> Create(
@@ -117,19 +119,7 @@ public class CoreStatusService(
         // Deleting a status also soft-deletes its issues - consistent with how deleting a
         // Space/Epic/Organization cascades to its descendants, rather than re-pointing them to
         // a fallback status.
-        await context.Issues
-            .Where(x => x.StatusId == request.Id)
-            .ExecuteUpdateAsync(u => u
-                .SetProperty(p => p.DeletedAt, deletedAt)
-                .SetProperty(p => p.DeletedByUserId, request.DeleterId),
-                cancellationToken);
-
-        await context.Statuses
-            .Where(x => x.Id == request.Id)
-            .ExecuteUpdateAsync(u => u
-                .SetProperty(p => p.DeletedAt, deletedAt)
-                .SetProperty(p => p.DeletedByUserId, request.DeleterId),
-                cancellationToken);
+        await DeleteWithIssues([request.Id], request.Deleter, deletedAt, cancellationToken);
 
         await epicStateService.RecalculateStatuses([categoryData.MessageCategoryId], cancellationToken);
 
@@ -159,7 +149,7 @@ public class CoreStatusService(
     public async Task ReplaceForEpic(
         long epicId,
         IReadOnlyList<EpicStatusChange> statuses,
-        Guid deleterId,
+        Actor deleter,
         CancellationToken cancellationToken)
     {
         context.Database.EnsureTransactionStarted();
@@ -195,21 +185,7 @@ public class CoreStatusService(
             .ToArray();
         if (deletedIds.Length > 0)
         {
-            var deletedAt = dateTimeProvider.UtcNow;
-
-            await context.Issues
-                .Where(x => deletedIds.Contains(x.StatusId))
-                .ExecuteUpdateAsync(u => u
-                    .SetProperty(p => p.DeletedAt, deletedAt)
-                    .SetProperty(p => p.DeletedByUserId, deleterId),
-                    cancellationToken);
-
-            await context.Statuses
-                .Where(x => deletedIds.Contains(x.Id))
-                .ExecuteUpdateAsync(u => u
-                    .SetProperty(p => p.DeletedAt, deletedAt)
-                    .SetProperty(p => p.DeletedByUserId, deleterId),
-                    cancellationToken);
+            await DeleteWithIssues(deletedIds, deleter, dateTimeProvider.UtcNow, cancellationToken);
         }
 
         var keptById = await context.Statuses
@@ -246,6 +222,35 @@ public class CoreStatusService(
         // Categories may have changed and issues may have gone with a deleted status.
         await epicStateService.RecalculateStatuses([epicId], cancellationToken);
     }
+
+    /// <summary>
+    /// Soft-deletes the statuses and their active issues the way an epic delete does
+    /// (<see cref="ICoreIssuesService.DeleteInStatuses"/>): a history entry per issue, open agent runs cancelled,
+    /// issues deleted earlier left as they were. The caller recalculates the epic's status.
+    /// </summary>
+    private async Task DeleteWithIssues(
+        long[] statusIds,
+        Actor deleter,
+        DateTime deletedAt,
+        CancellationToken cancellationToken)
+    {
+        var nullableStatusIds = statusIds
+            .Select(x => (long?)x)
+            .ToArray();
+
+        await issuesService.DeleteInStatuses(
+            nullableStatusIds.AsQueryable(),
+            deleter,
+            deletedAt,
+            cancellationToken);
+
+        await context.ActiveStatuses()
+            .Where(x => statusIds.Contains(x.Id))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(p => p.DeletedAt, deletedAt)
+                .SetProperty(p => p.DeletedByUserId, deleter.UserId),
+                cancellationToken);
+    }
 }
 
 public class CreateMessageCategoryStatusRequest
@@ -268,5 +273,5 @@ public class MessageStatusDto
 public class DeleteStatusRequest
 {
     public long Id { get; set; }
-    public Guid DeleterId { get; set; }
+    public Actor Deleter { get; set; }
 }

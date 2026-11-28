@@ -2,8 +2,10 @@ using System.Net;
 using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Apps.Boards.IntegrationTests.Infrastructure;
+using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.WebApiHost.Controllers;
 using Laraue.Apps.Boards.WebApiServices;
+using Laraue.Core.DataAccess.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Laraue.Apps.Boards.IntegrationTests;
@@ -98,7 +100,230 @@ public class BoardColumnsSaveTests(WebApiTestHost host) : IClassFixture<WebApiTe
         Assert.Equal(3, await testScope.Database.Statuses.CountAsync(x => x.EpicId == sprintId && x.DeletedAt == null));
     }
 
+    [Fact]
+    public async Task GetEpic_ShouldLeaveOutDeletedColumns_WhenColumnWasDeleted()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+        var doing = StatusId(sprint, 1);
+
+        await UpdateEpicAsync(organization.Id, ownerId, sprint.Id, "Sprint",
+        [
+            Column(StatusId(sprint, 0), "To do", StatusCategory.Created),
+            Column(StatusId(sprint, 2), "Done", StatusCategory.Completed),
+        ]);
+
+        var epic = await GetEpicAsync(organization.Id, ownerId, sprint.Id);
+        Assert.Equal(["To do", "Done"], epic.Statuses.OrderBy(x => x.SortOrder).Select(x => x.Name));
+        Assert.DoesNotContain(epic.Statuses, x => x.Id == doing);
+    }
+
+    [Fact]
+    public async Task UpdateEpic_ShouldSaveColumnsReturnedByGetEpic_WhenColumnWasDeletedBefore()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+
+        // The board settings page sends back the columns it loaded; a column deleted earlier must not be among them.
+        await UpdateEpicAsync(organization.Id, ownerId, sprint.Id, "Sprint",
+        [
+            Column(StatusId(sprint, 0), "To do", StatusCategory.Created),
+            Column(StatusId(sprint, 2), "Done", StatusCategory.Completed),
+        ]);
+        var loaded = await GetEpicAsync(organization.Id, ownerId, sprint.Id);
+
+        await UpdateEpicAsync(organization.Id, ownerId, sprint.Id, "Sprint",
+            loaded.Statuses
+                .OrderBy(x => x.SortOrder)
+                .Skip(1)
+                .Select(x => Column(x.Id, x.Name, x.Category))
+                .ToArray());
+
+        Assert.Equal(
+            ["Done"],
+            await testScope.Database.Statuses
+                .Where(x => x.EpicId == sprint.Id && x.DeletedAt == null)
+                .Select(x => x.Name)
+                .ToListAsync());
+    }
+
+    [Fact]
+    public async Task SearchEpicsWithStatuses_ShouldLeaveOutDeletedColumns_WhenColumnWasDeleted()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+        var doing = StatusId(sprint, 1);
+
+        await UpdateEpicAsync(organization.Id, ownerId, sprint.Id, "Sprint",
+        [
+            Column(StatusId(sprint, 0), "To do", StatusCategory.Created),
+            Column(StatusId(sprint, 2), "Done", StatusCategory.Completed),
+        ]);
+
+        var result = await _epicsController
+            .WithOrganizationAuthorization(organization.Id, ownerId)
+            .Execute(x => x.SearchEpicsWithStatuses(
+                new SearchEpicStatusesRequest
+                {
+                    SpaceKey = SpaceKey,
+                    Pagination = new PaginationData { Page = 0, PerPage = 10 },
+                },
+                CancellationToken.None));
+
+        var found = Assert.Single(result.Data, x => x.EpicId == sprint.Id);
+        Assert.Equal(["To do", "Done"], found.Statuses.Select(x => x.Name));
+        Assert.DoesNotContain(found.Statuses, x => x.Id == doing);
+    }
+
+    [Fact]
+    public async Task UpdateEpic_ShouldRecordDeletionInIssueHistory_WhenColumnWithIssueIsRemoved()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+        var issueId = DoingIssueId(sprint);
+
+        await RemoveDoingColumnAsync(organization.Id, ownerId, sprint);
+
+        var deleteLog = await testScope.Database.OrganizationLogs
+            .Where(x => x.EntityType == LogEntityType.Issue
+                && x.Action == LogAction.Delete
+                && x.EntityId == issueId)
+            .SingleAsync();
+        Assert.Equal(ownerId, deleteLog.OwnerId);
+        Assert.Equal(organization.Id, deleteLog.OrganizationId);
+    }
+
+    [Fact]
+    public async Task UpdateEpic_ShouldCancelOpenAgentRun_WhenColumnWithHandedOffIssueIsRemoved()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+        var run = new IssueAgentRun
+        {
+            IssueId = DoingIssueId(sprint),
+            State = AgentRunState.Ready,
+            CreatedAt = DateTime.UtcNow,
+            CreatedByUserId = ownerId,
+        };
+        testScope.Database.IssueAgentRuns.Add(run);
+        await testScope.Database.SaveChangesAsync();
+
+        await RemoveDoingColumnAsync(organization.Id, ownerId, sprint);
+
+        var storedRun = await testScope.Database.IssueAgentRuns
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == run.Id);
+        Assert.Equal(AgentRunState.Cancelled, storedRun.State);
+    }
+
+    [Fact]
+    public async Task UpdateEpic_ShouldKeepEarlierIssueDeletion_WhenIssueWasDeletedBeforeItsColumn()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var editorId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddSpace(ownerId, SpaceKey, space => space
+                .AddEpic(ownerId, epic => epic
+                    .WithName("Sprint")
+                    .AddStatus(s => s.WithName("Doing").WithCategory(StatusCategory.InProgress))
+                    .AddStatus(s => s.WithName("Done").WithCategory(StatusCategory.Completed))
+                    .AddIssue(ownerId, 1)))
+            .AddUser(editorId, builder => builder
+                .SetSpaceAccessLevel(1, x => x.CanUpdateEpics = true)));
+        var sprint = Sprint(organization);
+        var issue = sprint.Statuses![1].Issues!.Single();
+        await host.Controller<IssuesController>()
+            .WithOrganizationAuthorization(organization.Id, ownerId)
+            .Execute(x => x.Delete(new IssueKey(SpaceKey, issue.IssueNumber!.Number).ToString()));
+        var deletedBefore = await testScope.Database.Issues
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == issue.Id);
+
+        await RemoveDoingColumnAsync(organization.Id, editorId, sprint);
+
+        var stored = await testScope.Database.Issues
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == issue.Id);
+        Assert.Equal(deletedBefore.DeletedAt, stored.DeletedAt);
+        Assert.Equal(ownerId, stored.DeletedByUserId);
+        var deleteLog = await testScope.Database.OrganizationLogs
+            .Where(x => x.EntityType == LogEntityType.Issue
+                && x.Action == LogAction.Delete
+                && x.EntityId == issue.Id)
+            .SingleAsync();
+        Assert.Equal(ownerId, deleteLog.OwnerId);
+    }
+
+    [Fact]
+    public async Task DeleteStatus_ShouldRecordDeletionInIssueHistory_WhenStatusHasIssue()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+        var issueId = DoingIssueId(sprint);
+
+        await host.Controller<StatusesController>()
+            .WithOrganizationAuthorization(organization.Id, ownerId)
+            .Execute(x => x.Delete(StatusId(sprint, 1), CancellationToken.None));
+
+        Assert.NotNull((await testScope.Database.Issues.AsNoTracking().SingleAsync(x => x.Id == issueId)).DeletedAt);
+        Assert.True(await testScope.Database.OrganizationLogs
+            .AnyAsync(x => x.EntityType == LogEntityType.Issue
+                && x.Action == LogAction.Delete
+                && x.EntityId == issueId));
+    }
+
+    [Fact]
+    public async Task GetEpic_ShouldReturnActiveIssueCountPerColumn_WhenColumnsHaveIssues()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddSpace(ownerId, SpaceKey, space => space
+                .AddEpic(ownerId, epic => epic
+                    .WithName("Sprint")
+                    .AddStatus(s => s.WithName("Doing").WithCategory(StatusCategory.InProgress))
+                    .AddIssue(ownerId, 1)
+                    .AddIssue(ownerId, 1))));
+        var sprint = Sprint(organization);
+        var deleted = sprint.Statuses![1].Issues!.First();
+        await host.Controller<IssuesController>()
+            .WithOrganizationAuthorization(organization.Id, ownerId)
+            .Execute(x => x.Delete(new IssueKey(SpaceKey, deleted.IssueNumber!.Number).ToString()));
+
+        var epic = await GetEpicAsync(organization.Id, ownerId, sprint.Id);
+
+        Assert.Equal(0, epic.Statuses.Single(x => x.Id == StatusId(sprint, 0)).IssueCount);
+        Assert.Equal(1, epic.Statuses.Single(x => x.Id == StatusId(sprint, 1)).IssueCount);
+    }
+
     private const string SpaceKey = "COL";
+
+    private static long DoingIssueId(Epic sprint)
+    {
+        return sprint.Statuses![1].Issues!.Single().Id;
+    }
+
+    private Task RemoveDoingColumnAsync(long organizationId, Guid userId, Epic sprint)
+    {
+        return UpdateEpicAsync(organizationId, userId, sprint.Id, "Sprint",
+        [
+            Column(StatusId(sprint, 0), "To do", StatusCategory.Created),
+            Column(StatusId(sprint, 2), "Done", StatusCategory.Completed),
+        ]);
+    }
 
     /// <summary>
     /// A space with a "Sprint" board: its default column, "Doing" with one issue, and "Done".
@@ -132,6 +357,13 @@ public class BoardColumnsSaveTests(WebApiTestHost host) : IClassFixture<WebApiTe
     private static UpdateEpicColumn Column(long? id, string name, StatusCategory category)
     {
         return new UpdateEpicColumn { Id = id, Name = name, Color = "#4774d4", Category = category };
+    }
+
+    private Task<EpicDto> GetEpicAsync(long organizationId, Guid userId, long epicId)
+    {
+        return _epicsController
+            .WithOrganizationAuthorization(organizationId, userId)
+            .Execute(x => x.Get(epicId, CancellationToken.None));
     }
 
     private Task UpdateEpicAsync(
