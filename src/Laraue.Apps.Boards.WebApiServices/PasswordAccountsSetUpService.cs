@@ -15,47 +15,25 @@ public sealed class PasswordAccountsSetUpService(
     ILogger<PasswordAccountsSetUpService> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Wait until every hosted service has started, the meter provider included: BoardsMetrics (created on the way)
-        // records its zero series only once, when created, and they'd be lost before the provider listens.
-        if (!await WaitForStartAsync(stoppingToken))
-        {
-            return;
-        }
-
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        timeout.CancelAfter(Timeout);
+        // After every hosted service has started, so the meter provider listens before BoardsMetrics is created
+        // (it records its zero series once, when created).
+        var started = new TaskCompletionSource();
+        using var _ = lifetime.ApplicationStarted.Register(started.SetResult);
 
         try
         {
+            await started.Task.WaitAsync(stoppingToken);
+
             await using var scope = scopeFactory.CreateAsyncScope();
             await scope.ServiceProvider
                 .GetRequiredService<IPasswordAuthService>()
-                .SetUpConfiguredAccounts(timeout.Token);
+                .SetUpConfiguredAccounts(stoppingToken);
         }
         catch (Exception e) when (!stoppingToken.IsCancellationRequested)
         {
             logger.LogError(e, "Couldn't set up the password accounts");
-        }
-    }
-
-    private async Task<bool> WaitForStartAsync(CancellationToken stoppingToken)
-    {
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var onStarted = lifetime.ApplicationStarted.Register(() => started.TrySetResult());
-        await using var onStopping = stoppingToken.Register(() => started.TrySetCanceled(stoppingToken));
-
-        try
-        {
-            await started.Task;
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
         }
     }
 }
