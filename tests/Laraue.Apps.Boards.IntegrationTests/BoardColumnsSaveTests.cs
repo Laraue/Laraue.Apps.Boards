@@ -4,6 +4,7 @@ using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Apps.Boards.IntegrationTests.Infrastructure;
 using Laraue.Apps.Boards.WebApiHost.Controllers;
 using Laraue.Apps.Boards.WebApiServices;
+using Laraue.Core.DataAccess.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Laraue.Apps.Boards.IntegrationTests;
@@ -98,6 +99,87 @@ public class BoardColumnsSaveTests(WebApiTestHost host) : IClassFixture<WebApiTe
         Assert.Equal(3, await testScope.Database.Statuses.CountAsync(x => x.EpicId == sprintId && x.DeletedAt == null));
     }
 
+    [Fact]
+    public async Task GetEpic_ShouldLeaveOutDeletedColumns_WhenColumnWasDeleted()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+        var doing = StatusId(sprint, 1);
+
+        await UpdateEpicAsync(organization.Id, ownerId, sprint.Id, "Sprint",
+        [
+            Column(StatusId(sprint, 0), "To do", StatusCategory.Created),
+            Column(StatusId(sprint, 2), "Done", StatusCategory.Completed),
+        ]);
+
+        var epic = await GetEpicAsync(organization.Id, ownerId, sprint.Id);
+        Assert.Equal(["To do", "Done"], epic.Statuses.Select(x => x.Name));
+        Assert.DoesNotContain(epic.Statuses, x => x.Id == doing);
+    }
+
+    [Fact]
+    public async Task UpdateEpic_ShouldSaveColumnsReturnedByGetEpic_WhenColumnWasDeletedBefore()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+
+        // The board settings page sends back the columns it loaded; a column deleted earlier must not be among them.
+        await UpdateEpicAsync(organization.Id, ownerId, sprint.Id, "Sprint",
+        [
+            Column(StatusId(sprint, 0), "To do", StatusCategory.Created),
+            Column(StatusId(sprint, 2), "Done", StatusCategory.Completed),
+        ]);
+        var loaded = await GetEpicAsync(organization.Id, ownerId, sprint.Id);
+
+        await UpdateEpicAsync(organization.Id, ownerId, sprint.Id, "Sprint",
+            loaded.Statuses
+                .OrderBy(x => x.SortOrder)
+                .Skip(1)
+                .Select(x => Column(x.Id, x.Name, x.Category))
+                .ToArray());
+
+        Assert.Equal(
+            ["Done"],
+            await testScope.Database.Statuses
+                .Where(x => x.EpicId == sprint.Id && x.DeletedAt == null)
+                .Select(x => x.Name)
+                .ToListAsync());
+    }
+
+    [Fact]
+    public async Task SearchEpicsWithStatuses_ShouldLeaveOutDeletedColumns_WhenColumnWasDeleted()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var sprint = Sprint(organization);
+        var doing = StatusId(sprint, 1);
+
+        await UpdateEpicAsync(organization.Id, ownerId, sprint.Id, "Sprint",
+        [
+            Column(StatusId(sprint, 0), "To do", StatusCategory.Created),
+            Column(StatusId(sprint, 2), "Done", StatusCategory.Completed),
+        ]);
+
+        var result = await _epicsController
+            .WithOrganizationAuthorization(organization.Id, ownerId)
+            .Execute(x => x.SearchEpicsWithStatuses(
+                new SearchEpicStatusesRequest
+                {
+                    SpaceKey = SpaceKey,
+                    Pagination = new PaginationData { Page = 0, PerPage = 10 },
+                },
+                CancellationToken.None));
+
+        var found = Assert.Single(result.Data, x => x.EpicId == sprint.Id);
+        Assert.Equal(["To do", "Done"], found.Statuses.Select(x => x.Name));
+        Assert.DoesNotContain(found.Statuses, x => x.Id == doing);
+    }
+
     private const string SpaceKey = "COL";
 
     /// <summary>
@@ -132,6 +214,13 @@ public class BoardColumnsSaveTests(WebApiTestHost host) : IClassFixture<WebApiTe
     private static UpdateEpicColumn Column(long? id, string name, StatusCategory category)
     {
         return new UpdateEpicColumn { Id = id, Name = name, Color = "#4774d4", Category = category };
+    }
+
+    private Task<EpicDto> GetEpicAsync(long organizationId, Guid userId, long epicId)
+    {
+        return _epicsController
+            .WithOrganizationAuthorization(organizationId, userId)
+            .Execute(x => x.Get(epicId, CancellationToken.None));
     }
 
     private Task UpdateEpicAsync(

@@ -97,6 +97,7 @@ public class EpicsService(
                     x.Color,
                     x.Name,
                     Statuses = x.Statuses!
+                        .Where(s => s.DeletedAt == null)
                         .Select(s => new StatusDto
                         {
                             Id = s.Id,
@@ -188,6 +189,7 @@ public class EpicsService(
                         EpicName = x.Name,
                         EpicColor = x.Color,
                         Statuses = x.Statuses!
+                            .Where(s => s.DeletedAt == null)
                             .OrderBy(s => s.SortOrder)
                             .Select(s => new StatusDto
                             {
