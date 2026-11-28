@@ -310,8 +310,10 @@ gets `MemberProfile.Unknown`.
 
 `Organization`, `Space`, `Epic`, `Status`, `Issue`, `IssueComment` and `User` have nullable `DeletedAt`/
 `DeletedByUserId`; deleting sets them and cascades the flag down that list (a space soft-deletes its epics, statuses,
-issues). An epic or space delete soft-deletes its issues through `ICoreIssuesService.DeleteInStatuses`, which writes
-a delete entry to each issue's history like a single delete and leaves issues deleted earlier as they were (BRD-376).
+issues). An epic, space or column (status) delete soft-deletes its issues through `ICoreIssuesService.DeleteInStatuses`,
+which writes a delete entry to each issue's history like a single delete and leaves issues deleted earlier as they were
+(BRD-376; columns, both `ReplaceForEpic` and `DELETE /api/statuses/{id}`, since BRD-388). `GET /api/epics/{id}` returns
+each column's active `IssueCount` so the web app can warn before a save removes columns with issues.
 `User` isn't in that cascade: it's soft-deleted only when account linking moves its last sign-in method away
 (BRD-218), leaving its personal organization unreachable. `OrganizationUser` uses `LeftAt` instead. Everything else is
 hard-deleted.

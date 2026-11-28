@@ -98,13 +98,14 @@ public class EpicsService(
                     x.Name,
                     Statuses = x.Statuses!
                         .Where(s => s.DeletedAt == null)
-                        .Select(s => new StatusDto
+                        .Select(s => new EpicColumnDto
                         {
                             Id = s.Id,
                             Color = s.Color,
                             Name = s.Name,
                             SortOrder = s.SortOrder,
                             Category = s.Category,
+                            IssueCount = s.Issues!.Count(i => i.DeletedAt == null),
                         })
                         .ToArray(),
                     x.IsDefault,
@@ -248,7 +249,7 @@ public class EpicsService(
                 request.Columns
                     .Select(x => new EpicStatusChange(x.Id, x.Name, x.Color, x.Category))
                     .ToArray(),
-                request.AuthData.UserId,
+                request.AuthData.ToActor(),
                 cancellationToken);
         }
 
@@ -295,7 +296,7 @@ public record EpicDto
 {
     public required string Name { get; set; }
     public required string? Color { get; set; }
-    public required StatusDto[] Statuses { get; set; }
+    public required EpicColumnDto[] Statuses { get; set; }
     public required bool CanCreateIssues { get; set; }
     public required bool CanDeleteIssues { get; set; }
     public required bool CanUpdateIssues { get; set; }
@@ -316,6 +317,17 @@ public class StatusDto
     public required string? Color { get; set; }
     public required int SortOrder { get; set; }
     public required StatusCategory Category { get; set; }
+}
+
+/// <summary>
+/// A column in <see cref="EpicDto"/>, with what deleting it would take along.
+/// </summary>
+public class EpicColumnDto : StatusDto
+{
+    /// <summary>
+    /// The column's active issues - soft-deleted with it when the column is removed.
+    /// </summary>
+    public required int IssueCount { get; set; }
 }
 
 public record CreateEpicRequest

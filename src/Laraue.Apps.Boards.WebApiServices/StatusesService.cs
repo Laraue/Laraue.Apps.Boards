@@ -67,7 +67,7 @@ public class StatusesService(
             new Boards.Services.DeleteStatusRequest
             {
                 Id = request.Id,
-                DeleterId = request.AuthData.UserId,
+                Deleter = request.AuthData.ToActor(),
             },
             cancellationToken);
     }
