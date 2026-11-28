@@ -156,4 +156,7 @@
     <data name="AgentRunCannotSendBack" xml:space="preserve">
         <value>Only an issue the agent already worked on, with no run open and a board ready for the agent, can be sent back to it</value>
     </data>
+    <data name="InvalidEmailOrPassword" xml:space="preserve">
+        <value>Invalid email or password</value>
+    </data>
 </root>

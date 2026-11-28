@@ -53,6 +53,7 @@ public sealed class Program
 
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter();
         app.MapControllers();
         app.Services.UseLinq2Db();
         app.UseMiddleware<ExceptionHandleMiddleware>();
@@ -75,8 +76,35 @@ public sealed class Program
             await db.Database.MigrateAsync();
         }
 
+        await SetUpPasswordAccounts(app);
+
         app.MapHealthChecks("/_health");
         app.MapPrometheusScrapingEndpoint("/_metrics");
         await app.RunAsync();
+    }
+
+    /// <summary>
+    /// Sets the configured app review accounts' passwords in Laraue.Apps.Identity (BRD-383). A failure is logged, not
+    /// thrown: Boards starts without them, and the next start tries again.
+    /// </summary>
+    private static async Task SetUpPasswordAccounts(WebApplication app)
+    {
+        // This runs before the host starts its meter provider, and BoardsMetrics (created on the way) records its zero
+        // series only once, when created - so build the provider first, or those series are lost.
+        app.Services.GetService<MeterProvider>();
+
+        using var scope = app.Services.CreateScope();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        try
+        {
+            await scope.ServiceProvider
+                .GetRequiredService<Laraue.Apps.Boards.WebApiServices.IPasswordAuthService>()
+                .SetUpConfiguredAccounts(timeout.Token);
+        }
+        catch (Exception e)
+        {
+            app.Logger.LogError(e, "Couldn't set up the password accounts");
+        }
     }
 }

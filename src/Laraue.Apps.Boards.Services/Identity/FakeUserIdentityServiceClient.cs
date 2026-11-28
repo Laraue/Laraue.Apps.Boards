@@ -20,6 +20,12 @@ public class FakeUserIdentityServiceClient : UserIdentityService.UserIdentitySer
     /// </summary>
     private readonly ConcurrentDictionary<string, GetUserProfileResponse> _profiles = new();
 
+    /// <summary>
+    /// Password accounts set through <see cref="SetPasswordAccountAsync"/>, by lower-cased email: the user id and the
+    /// password, kept in memory like the profiles.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, (string UserId, string Password)> _passwordAccounts = new();
+
     public override AsyncUnaryCall<CreateUserIfNotExistsResponse> CreateUserIfNotExistsAsync(
         CreateUserIfNotExistsRequest request,
         Metadata? headers = null,
@@ -111,6 +117,45 @@ public class FakeUserIdentityServiceClient : UserIdentityService.UserIdentitySer
 
         return new AsyncUnaryCall<GetUserProfileResponse>(
             Task.FromResult(response),
+            Task.FromResult(new Metadata()),
+            () => global::Grpc.Core.Status.DefaultSuccess,
+            () => new Metadata(),
+            () => { });
+    }
+
+    public override AsyncUnaryCall<CreateUserIfNotExistsResponse> SetPasswordAccountAsync(
+        SetPasswordAccountRequest request,
+        Metadata? headers = null,
+        DateTime? deadline = null,
+        CancellationToken cancellationToken = default)
+    {
+        var account = _passwordAccounts.AddOrUpdate(
+            request.Email.Trim().ToLowerInvariant(),
+            _ => (Guid.NewGuid().ToString(), request.Password),
+            (_, existing) => (existing.UserId, request.Password));
+
+        return new AsyncUnaryCall<CreateUserIfNotExistsResponse>(
+            Task.FromResult(new CreateUserIfNotExistsResponse { UserId = account.UserId }),
+            Task.FromResult(new Metadata()),
+            () => global::Grpc.Core.Status.DefaultSuccess,
+            () => new Metadata(),
+            () => { });
+    }
+
+    public override AsyncUnaryCall<AuthenticateByPasswordResponse> AuthenticateByPasswordAsync(
+        AuthenticateByPasswordRequest request,
+        Metadata? headers = null,
+        DateTime? deadline = null,
+        CancellationToken cancellationToken = default)
+    {
+        var response = _passwordAccounts.TryGetValue(request.Email.Trim().ToLowerInvariant(), out var account)
+            && account.Password == request.Password
+                ? Task.FromResult(new AuthenticateByPasswordResponse { UserId = account.UserId })
+                : Task.FromException<AuthenticateByPasswordResponse>(new RpcException(
+                    new global::Grpc.Core.Status(StatusCode.Unauthenticated, "Invalid email or password.")));
+
+        return new AsyncUnaryCall<AuthenticateByPasswordResponse>(
+            response,
             Task.FromResult(new Metadata()),
             () => global::Grpc.Core.Status.DefaultSuccess,
             () => new Metadata(),

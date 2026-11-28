@@ -484,7 +484,7 @@ Boards calls sibling services over gRPC:
 - **`Laraue.Apps.Identity`** - the global identity. `CoreUserService` calls `UserIdentityService.UserIdentityServiceClient`
   directly (no wrapper: one call, one caller).
   - **Identity owns the profile** (Telegram username/names/language, Google email/name). `User` stores only identifiers
-    (`GlobalUserId`, `TelegramId` - null for Google-only users - and `GoogleSubject`). Display names live on
+    (`GlobalUserId`, `TelegramId` - null for Google-only and password users - and `GoogleSubject`). Display names live on
     `OrganizationUser`, copied from `GetUserProfile` on joining (see "Per-organization names"). No interface language is
     stored (BRD-239): the web app keeps its own, the bot uses `DefaultCultureInfoProvider` (the sender's Telegram app
     language, or English); the sign-in language only names the personal organization. Don't re-add profile columns to
@@ -520,6 +520,21 @@ Boards calls sibling services over gRPC:
     `postmessage`); `/api/user/auth-via-google` and `/api/user/connected-accounts/google` both accept `Code` or
     `IdToken`. Google and Telegram sign-ins are separate users unless connected; a Google-only user has no `TelegramId`
     and no personal Telegram chat.
+  - **Password sign-in for app review accounts** (BRD-383, `POST /api/user/auth-via-password`, `PasswordAuthService`):
+    directory reviewers (OpenAI's ChatGPT app review, others' verified reviews) need a login with no Telegram or Google
+    codes. Only accounts in `PasswordAccounts:Accounts` (WebApiHost, `{ Email, Password }`, plain-text password -
+    production sets them in the server's `.env`) exist; there's no sign-up and no UI to set a password. On every start
+    `Program.SetUpPasswordAccounts` calls `IPasswordAuthService.SetUpConfiguredAccounts`: Identity's
+    `SetPasswordAccount` (creates the global user or replaces the password; Identity keeps only a hash), then
+    `ICoreUserService.CreateIfGlobalUserNotExists` makes the Boards user with a personal organization, found later by
+    `GlobalUserId` - such a user has no `TelegramId` or `GoogleSubject`. A failure there is logged and doesn't stop the
+    host; the next start retries. Sign-in refuses an email no longer in config before asking Identity (Identity still
+    knows its password), then `AuthenticateByPassword`, then mints the user token and cookie like Google. An unknown
+    email, a wrong password and an account not set up yet are the same 401 (`InvalidEmailOrPassword`). Rate limit:
+    `PasswordAccounts:SignInPermitsPerMinute` (10) attempts per minute for the whole host (fixed window, 429 after) -
+    not per IP, since behind the proxy every request has the same address. Rotate a password after each review: change
+    it in `.env` and restart WebApiHost. Review accounts aren't left out of the user metrics. The web form is hidden
+    behind `/login?email-login=true` (laraue-boards).
 - **`Laraue.Apps.Billing`** - AI token reserve/commit/cancel and subscription/limits (including the storage quota),
   behind `IBillingTokenClient`/
   `IBillingSubscriptionClient` (`Services.Billing`), which add Boards' personal-vs-team organization resolution (see

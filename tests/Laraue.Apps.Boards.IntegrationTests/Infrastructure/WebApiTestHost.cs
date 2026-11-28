@@ -64,6 +64,11 @@ public class WebApiTestHost
     public Mock<IGoogleIdTokenValidator> GoogleIdTokenValidatorMock { get; } = new();
 
     /// <summary>
+    /// The global user id the Identity mock gives each password account (by lower-cased email).
+    /// </summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, Guid> PasswordAccountUserIds { get; } = new();
+
+    /// <summary>
     /// Overrides the real gRPC-backed client, which would otherwise try to reach a live
     /// Laraue.Apps.Feedback instance. Defaults to accepting every submission with id 1 - tests that
     /// check what was sent or how a failure is reported re-<c>Setup</c> it themselves.
@@ -186,6 +191,26 @@ public class WebApiTestHost
                     It.IsAny<CancellationToken>()))
                 .Returns((LinkGoogleAccountRequest _, Metadata? _, DateTime? _, CancellationToken _) =>
                     GrpcTestHelpers.AsyncUnaryCallOf(new LinkAccountResponse { Result = LinkAccountResult.Linked }));
+            // Password accounts: one global id per email, so setting the same account twice finds the same user.
+            // Sign-in fails by default; tests that sign in set it up (PasswordAuthControllerTests).
+            identityClientMock
+                .Setup(x => x.SetPasswordAccountAsync(
+                    It.IsAny<SetPasswordAccountRequest>(),
+                    It.IsAny<Metadata>(),
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<CancellationToken>()))
+                .Returns((SetPasswordAccountRequest request, Metadata? _, DateTime? _, CancellationToken _) =>
+                    GrpcTestHelpers.AsyncUnaryCallOf(new CreateUserIfNotExistsResponse
+                    {
+                        UserId = PasswordAccountUserIds.GetOrAdd(request.Email.ToLowerInvariant(), _ => Guid.NewGuid()).ToString(),
+                    }));
+            identityClientMock
+                .Setup(x => x.AuthenticateByPasswordAsync(
+                    It.IsAny<AuthenticateByPasswordRequest>(),
+                    It.IsAny<Metadata>(),
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<CancellationToken>()))
+                .Throws(new RpcException(new global::Grpc.Core.Status(StatusCode.Unauthenticated, "Invalid email or password.")));
             services.AddSingleton(identityClientMock.Object);
 
             services.AddSingleton(BillingTokenClientMock.Object);
