@@ -33,6 +33,21 @@ public class AppTelegramTestHost(
     /// </summary>
     public IReadOnlyCollection<string> DownloadedFileIds => downloadedFileIds;
 
+    // Tests take scopes for a look at the database and rarely dispose them; each keeps its DbContext's connection
+    // checked out, and the suite ran Postgres out of connections. The host disposes them with itself.
+    private readonly ConcurrentBag<IDisposable> _scopes = [];
+
+    /// <summary>
+    /// A scope of the host's services, disposed together with the host.
+    /// </summary>
+    public new IServiceScope CreateScope()
+    {
+        var scope = base.CreateScope();
+        _scopes.Add(scope);
+
+        return scope;
+    }
+
     protected override void BeforeFirstRequest()
     {
         TestServer.Services.UseLinq2Db();
@@ -42,10 +57,6 @@ public class AppTelegramTestHost(
         dbContext.Database.Migrate();
 
         dbContext.CleanDatabase();
-    }
-
-    protected override void Dispose(bool disposing)
-    {
     }
 
     /// <summary>
@@ -75,9 +86,21 @@ public class AppTelegramTestHost(
 
     public AppTelegramTestHostScope CreateTestScope()
     {
-        var scope = TestServer.Services.CreateScope();
-        
-        return new AppTelegramTestHostScope(scope);
+        var scope = new AppTelegramTestHostScope(base.CreateScope());
+        _scopes.Add(scope);
+
+        return scope;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            foreach (var scope in _scopes)
+                scope.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     public class AppTelegramTestHostScope : IDisposable
