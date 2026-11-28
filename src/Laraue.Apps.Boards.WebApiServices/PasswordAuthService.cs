@@ -25,7 +25,7 @@ public class PasswordAccountsOptions
     /// caller (the host doesn't know the client's IP behind the proxy).
     /// </summary>
     [Range(1, 10_000)]
-    public int SignInPermitsPerMinute { get; set; } = 10;
+    public int SignInPermitsPerMinute { get; set; } = 3;
 
     public bool Contains(string? email)
     {

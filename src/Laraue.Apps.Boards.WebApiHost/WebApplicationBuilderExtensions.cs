@@ -63,6 +63,7 @@ public static class WebApplicationBuilderExtensions
                 .AddScoped<ITelegramAuthService, TelegramAuthService>()
                 .AddScoped<IGoogleAuthService, GoogleAuthService>()
                 .AddScoped<IPasswordAuthService, PasswordAuthService>()
+                .AddHostedService<PasswordAccountsSetUpService>()
                 .AddScoped<IConnectedAccountsService, ConnectedAccountsService>()
                 .AddScoped<IBotWelcomeService, BotWelcomeService>()
                 .AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>()

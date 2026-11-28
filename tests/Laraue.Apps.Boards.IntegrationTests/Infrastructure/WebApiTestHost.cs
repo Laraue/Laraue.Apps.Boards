@@ -137,6 +137,10 @@ public class WebApiTestHost
         builder.ConfigureServices(services =>
         {
             services.AddSingleton(TelegramBotClientMockFactory.GetInstance());
+
+            // It would create users while tests clean the database; tests that need the accounts set them up
+            // themselves (PasswordAuthControllerTests).
+            services.Remove(services.Single(x => x.ImplementationType == typeof(PasswordAccountsSetUpService)));
             services.AddSingleton(AiContentSummarizerMock.Object);
 
             // Overrides the real gRPC-backed client, which would otherwise try to reach a live

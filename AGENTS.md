@@ -523,15 +523,16 @@ Boards calls sibling services over gRPC:
   - **Password sign-in for app review accounts** (BRD-383, `POST /api/user/auth-via-password`, `PasswordAuthService`):
     directory reviewers (OpenAI's ChatGPT app review, others' verified reviews) need a login with no Telegram or Google
     codes. Only accounts in `PasswordAccounts:Accounts` (WebApiHost, `{ Email, Password }`, plain-text password -
-    production sets them in the server's `.env`) exist; there's no sign-up and no UI to set a password. On every start
-    `Program.SetUpPasswordAccounts` calls `IPasswordAuthService.SetUpConfiguredAccounts`: Identity's
+    production sets them in the server's `.env`) exist; there's no sign-up and no UI to set a password. Once per start
+    `PasswordAccountsSetUpService` (a one-time background service, after the host has started) calls
+    `IPasswordAuthService.SetUpConfiguredAccounts`: Identity's
     `SetPasswordAccount` (creates the global user or replaces the password; Identity keeps only a hash), then
     `ICoreUserService.CreateIfGlobalUserNotExists` makes the Boards user with a personal organization, found later by
     `GlobalUserId` - such a user has no `TelegramId` or `GoogleSubject`. A failure there is logged and doesn't stop the
-    host; the next start retries. Sign-in refuses an email no longer in config before asking Identity (Identity still
+    host; the next start retries. The test host removes the service (it would race the tests' database cleanup). Sign-in refuses an email no longer in config before asking Identity (Identity still
     knows its password), then `AuthenticateByPassword`, then mints the user token and cookie like Google. An unknown
     email, a wrong password and an account not set up yet are the same 401 (`InvalidEmailOrPassword`). Rate limit:
-    `PasswordAccounts:SignInPermitsPerMinute` (10) attempts per minute for the whole host (fixed window, 429 after) -
+    `PasswordAccounts:SignInPermitsPerMinute` (3) attempts per minute for the whole host (fixed window, 429 after) -
     not per IP, since behind the proxy every request has the same address. Rotate a password after each review: change
     it in `.env` and restart WebApiHost. Review accounts aren't left out of the user metrics. The web form is hidden
     behind `/login?email-login=true` (laraue-boards).
