@@ -47,6 +47,27 @@ public interface ICoreUserService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Email/password counterpart of <see cref="ResolveTelegramIdentity"/> (BRD-383): sets the password of the
+    /// Laraue.Apps.Identity email/password account, creating its global user if the email is new. Only for
+    /// accounts Boards itself configures (app review accounts) - there's no sign-up with a password.
+    /// </summary>
+    Task<NewUserIdentity> ResolvePasswordIdentity(
+        string email,
+        string password,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Email/password counterpart of <see cref="CreateIfTelegramIdNotExists"/>: creates a Boards user with a
+    /// personal organization for the global user, or returns the existing (not deleted) one. Such a user has
+    /// neither a Telegram nor a Google account; they're found by <see cref="User.GlobalUserId"/>. Must be called
+    /// within a transaction.
+    /// </summary>
+    Task<Guid> CreateIfGlobalUserNotExists(
+        string email,
+        NewUserIdentity identity,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// First step of connecting a Telegram account to the existing user <paramref name="userId"/> (e.g.
     /// one who signed up with Google): checks the user doesn't have another Telegram account and that
     /// another user who has this one has no data, then links it in Laraue.Apps.Identity (moving it from
@@ -229,6 +250,64 @@ public class CoreUserService(
             user.Id,
             OrganizationDefaults.GetPersonalOrganizationSlug(ToSlug(emailLocalPart)),
             profile.LanguageCode,
+            timestamp,
+            identity.Profile);
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        metrics.RecordOrganizationCreated(OrganizationType.Personal);
+
+        return user.Id;
+    }
+
+    public async Task<NewUserIdentity> ResolvePasswordIdentity(
+        string email,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        var response = await identityClient.SetPasswordAccountAsync(
+            new SetPasswordAccountRequest { Email = email, Password = password },
+            cancellationToken: cancellationToken);
+        var globalUserId = Guid.Parse(response.UserId);
+
+        return new NewUserIdentity(
+            globalUserId,
+            await identityClient.GetNewMemberProfileAsync(globalUserId, cancellationToken),
+            response.HasSource ? response.Source : null);
+    }
+
+    public async Task<Guid> CreateIfGlobalUserNotExists(
+        string email,
+        NewUserIdentity identity,
+        CancellationToken cancellationToken)
+    {
+        context.Database.EnsureTransactionStarted();
+
+        // Several users can share a global id (a merged user stays as a soft-deleted row), so only a live one counts.
+        var existingUserId = await context.ActiveUsers()
+            .Where(x => x.GlobalUserId == identity.GlobalUserId)
+            .Select(x => (Guid?)x.Id)
+            .FirstOrDefaultAsyncEF(cancellationToken);
+
+        if (existingUserId is { } userId)
+        {
+            return userId;
+        }
+
+        var timestamp = dateTimeProvider.UtcNow;
+        var user = new User
+        {
+            Id = Guid.NewGuid(),
+            CreatedAt = timestamp,
+            GlobalUserId = identity.GlobalUserId,
+            SignUpSource = identity.SignUpSource,
+        };
+        context.Users.Add(user);
+
+        AddPersonalWorkspace(
+            user.Id,
+            OrganizationDefaults.GetPersonalOrganizationSlug(ToSlug(GetEmailLocalPart(email))),
+            languageCode: null,
             timestamp,
             identity.Profile);
 

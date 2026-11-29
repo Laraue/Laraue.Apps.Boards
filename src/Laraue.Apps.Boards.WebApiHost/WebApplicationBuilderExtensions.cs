@@ -8,6 +8,9 @@ using Laraue.Core.Exceptions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Laraue.Apps.Boards.WebApiHost.Controllers;
+using Microsoft.AspNetCore.RateLimiting;
 using Telegram.Bot;
 using Laraue.Apps.Boards.Services.History;
 using Laraue.Apps.Boards.Services.Links;
@@ -41,9 +44,26 @@ public static class WebApplicationBuilderExtensions
                 "BoardsMetrics:InternalGlobalUserIds must be comma-separated global user ids (Guids).");
             builder.Services.AddHttpClient();
 
+            // App review accounts that sign in with a password (BRD-383). The limit is for the whole host: behind the
+            // proxy every request comes from the same address.
+            builder.AddValidatedOptions<PasswordAccountsOptions>("PasswordAccounts");
+            builder.Services.AddRateLimiter(options => options.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
+            builder.Services
+                .AddOptions<RateLimiterOptions>()
+                .Configure<IOptions<PasswordAccountsOptions>>((options, passwordAccounts) => options.AddFixedWindowLimiter(
+                    PasswordAuthController.RateLimitPolicy,
+                    limiter =>
+                    {
+                        limiter.PermitLimit = passwordAccounts.Value.SignInPermitsPerMinute;
+                        limiter.Window = TimeSpan.FromMinutes(1);
+                        limiter.QueueLimit = 0;
+                    }));
+
             builder.Services
                 .AddScoped<ITelegramAuthService, TelegramAuthService>()
                 .AddScoped<IGoogleAuthService, GoogleAuthService>()
+                .AddScoped<IPasswordAuthService, PasswordAuthService>()
+                .AddHostedService<PasswordAccountsSetUpService>()
                 .AddScoped<IConnectedAccountsService, ConnectedAccountsService>()
                 .AddScoped<IBotWelcomeService, BotWelcomeService>()
                 .AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>()

@@ -53,6 +53,7 @@ public sealed class Program
 
         app.UseAuthentication();
         app.UseAuthorization();
+        app.UseRateLimiter();
         app.MapControllers();
         app.Services.UseLinq2Db();
         app.UseMiddleware<ExceptionHandleMiddleware>();
@@ -79,4 +80,5 @@ public sealed class Program
         app.MapPrometheusScrapingEndpoint("/_metrics");
         await app.RunAsync();
     }
+
 }
