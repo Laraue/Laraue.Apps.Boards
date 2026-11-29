@@ -92,7 +92,8 @@ public class AdminOrganizationsService(
     DatabaseContext context,
     IAccessService accessService,
     IBillingTokenClient billingTokenClient,
-    IMemberProfileReader memberProfileReader)
+    IMemberProfileReader memberProfileReader,
+    ITokenVersionCache tokenVersionCache)
     : IAdminOrganizationsService
 {
     public async Task Update(EditOrganizationRequest request, CancellationToken cancellationToken)
@@ -155,6 +156,7 @@ public class AdminOrganizationsService(
             .Where(x => x.OrganizationId == request.AuthData.OrganizationId)
             .Select(x => new
             {
+                x.UserId,
                 IsOwner = x.Organization!.OwnerId == x.UserId,
             })
             .FirstOrThrowNotFoundEFAsync(ErrorMessages.UserNotFoundInOrganization, cancellationToken);
@@ -165,6 +167,9 @@ public class AdminOrganizationsService(
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await coreOrganizationsService.RemoveMember(request.OrganizationUserId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        // The removed member's organization token stops working (TokenVersionService) - at once on this host.
+        await tokenVersionCache.RemoveMember(userData.UserId, request.AuthData.OrganizationId, cancellationToken);
     }
 
     public async Task<string> RegenerateJoinCode(RegenerateJoinCodeRequest request, CancellationToken cancellationToken)
@@ -193,11 +198,25 @@ public class AdminOrganizationsService(
             "Setting user permissions",
             cancellationToken);
 
-        await context.ActiveOrganizationUsers()
+        var target = await context.ActiveOrganizationUsers()
             .Where(x => x.Id == request.OrganizationUserId)
-            .AnyOrThrowNotFoundEFAsync(
-                x => x.OrganizationId == request.AuthData.OrganizationId,
-                string.Format(ErrorMessages.EntityNotFound, "OrganizationUser", request.OrganizationUserId), cancellationToken);
+            .Where(x => x.OrganizationId == request.AuthData.OrganizationId)
+            .Select(x => new
+            {
+                x.UserId,
+                x.AdminAccessLevel,
+                IsOwner = x.Organization!.OwnerId == x.UserId,
+            })
+            .FirstOrThrowNotFoundEFAsync(
+                string.Format(ErrorMessages.EntityNotFound, "OrganizationUser", request.OrganizationUserId),
+                cancellationToken);
+
+        await EnsureCanGrant(
+            request,
+            target.UserId,
+            target.AdminAccessLevel,
+            target.IsOwner,
+            cancellationToken);
 
         // Check that passed spaces belongs to organization
         if (request.UserPermissions.Direct.Count > 0)
@@ -454,6 +473,47 @@ public class AdminOrganizationsService(
 
         if (!attributeExists)
             throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "Attribute", attributeId));
+    }
+
+    /// <summary>
+    /// The owner may set anyone's permissions. Any other admin (BRD-350) may not change their own row or the owner's,
+    /// and may grant only admin flags they have themselves - otherwise a <see cref="AdminAccessLevel.Manage"/> admin
+    /// could give themselves <see cref="AdminAccessLevel.All"/>. Nor may they edit an admin who has a flag they don't,
+    /// which would let them strip a higher admin's access.
+    /// </summary>
+    private async Task EnsureCanGrant(
+        SetPermissionsRequest request,
+        Guid targetUserId,
+        AdminAccessLevel targetAccessLevel,
+        bool targetIsOwner,
+        CancellationToken cancellationToken)
+    {
+        var caller = await context.ActiveOrganizationUsers()
+            .Where(x => x.OrganizationId == request.AuthData.OrganizationId)
+            .Where(x => x.UserId == request.AuthData.UserId)
+            .Select(x => new
+            {
+                x.AdminAccessLevel,
+                IsOwner = x.Organization!.OwnerId == x.UserId,
+            })
+            .FirstAsyncEF(cancellationToken);
+
+        if (caller.IsOwner)
+            return;
+
+        if (targetUserId == request.AuthData.UserId)
+            throw new ForbiddenException(ErrorMessages.OwnPermissionsCannotBeChanged);
+
+        if (targetIsOwner)
+            throw new ForbiddenException(ErrorMessages.OwnerPermissionsCannotBeChanged);
+
+        var targetNotOwned = targetAccessLevel & ~caller.AdminAccessLevel;
+        if (targetNotOwned != AdminAccessLevel.None)
+            throw new ForbiddenException(string.Format(ErrorMessages.AdminAccessLevelOfTargetExceedsOwn, targetNotOwned));
+
+        var notOwned = request.UserPermissions.Admin & ~caller.AdminAccessLevel;
+        if (notOwned != AdminAccessLevel.None)
+            throw new ForbiddenException(string.Format(ErrorMessages.AdminAccessLevelExceedsOwn, notOwned));
     }
 
     private async Task EnsureAdminAccess(

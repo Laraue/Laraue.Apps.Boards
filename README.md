@@ -67,24 +67,6 @@ which swaps in in-process fakes for these calls (always succeeds, generous fixed
 network traffic) instead of the real gRPC clients. Set it back to `false` if you actually want to
 exercise a locally-running Identity/Billing instance.
 
-### Create a new user for Test
-`POST: http://localhost:5200/api/test/user`
-```json
-{
-    "username": "winDiezel",
-    "languageCode": "ru",
-    "firstName": null,
-    "lastName": null
-}
-```
-
-### Auth as user on Test
-Make a request GET `http://localhost:5200/api/test/user/{userId}` to receive a bearer token.  
-Set it in frontend `.env` file:
-```
-NUXT_PUBLIC_TEST_USER_TOKEN=Taken_Token
-```
-
 ## Permissions arch
 Application permissions are divided into two parts:
 1. Entity permissions. Allows to set up access to organization spaces, epics, issues

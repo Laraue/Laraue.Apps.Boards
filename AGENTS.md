@@ -417,9 +417,13 @@ sessions end only by revocation (BRD-222): each token has a `tv` claim (`AuthSer
 (`TokenVersionValidation` → `ITokenVersionService`); a lower version or missing user is 401. No claim counts as 0.
 
 - Revoke all of a user's sessions by incrementing `TokenVersion` - today only account linking does
-  (`CoreUserService.SoftDeleteMergedUserAsync`); future uses: sign out everywhere, leaving an organization, account
-  deletion.
+  (`CoreUserService.SoftDeleteMergedUserAsync`); future uses: sign out everywhere, account deletion.
 - Token minting takes the user's current version (`IAuthService` stays a pure singleton); a stale one is rejected.
+- An organization token (`orgId` claim) is also rejected once its user is no longer a current member of that
+  organization (BRD-350, `TokenVersionService.IsMember`) - leaving or being removed ends that organization's sessions
+  without touching `TokenVersion`, which would sign the user out of every organization. Only membership is cached
+  (`ITokenVersionCache.SetMember`), never its absence, so a rejoined member's new token works at once;
+  `RevokeAccess`/`Leave` drop the entry after commit.
 - Versions are cached in `ITokenVersionCache` (`MemoryTokenVersionCache`, 30 s per host). The bumping host removes the
   entry after commit (`ConnectedAccountsService`); other hosts catch up within 30 s. A shared cache (Redis) would make it
   immediate.

@@ -164,6 +164,24 @@ public class SpaceAboutControllerTests(WebApiTestHost host) : IClassFixture<WebA
         Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
     }
 
+    [Theory]
+    [InlineData("javascript:alert(document.cookie)")]
+    [InlineData("data:text/html,<script>alert(1)</script>")]
+    [InlineData("ftp://example.com/file")]
+    public async Task Update_ShouldReturnBadRequest_WhenALinkUrlIsNotHttp(string url)
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org.AddSpace(ownerId, "ABC"));
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(
+            () => UpdateAsync(organization.Id, ownerId, "ABC", null, [Link(url, "Docs")]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
+        var about = await GetAboutAsync(organization.Id, ownerId, "ABC");
+        Assert.Empty(about.Links);
+    }
+
     [Fact]
     public async Task Update_ShouldReturnBadRequest_WhenThereAreTooManyLinks()
     {

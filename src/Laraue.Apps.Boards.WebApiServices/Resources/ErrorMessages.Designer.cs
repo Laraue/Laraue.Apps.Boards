@@ -332,5 +332,41 @@ namespace Laraue.Apps.Boards.WebApiServices.Resources {
                 return ResourceManager.GetString("InvalidOrganizationSlug", resourceCulture);
             }
         }
+        
+        internal static string OwnPermissionsCannotBeChanged {
+            get {
+                return ResourceManager.GetString("OwnPermissionsCannotBeChanged", resourceCulture);
+            }
+        }
+        
+        internal static string OwnerPermissionsCannotBeChanged {
+            get {
+                return ResourceManager.GetString("OwnerPermissionsCannotBeChanged", resourceCulture);
+            }
+        }
+        
+        internal static string AdminAccessLevelExceedsOwn {
+            get {
+                return ResourceManager.GetString("AdminAccessLevelExceedsOwn", resourceCulture);
+            }
+        }
+        
+        internal static string AdminAccessLevelOfTargetExceedsOwn {
+            get {
+                return ResourceManager.GetString("AdminAccessLevelOfTargetExceedsOwn", resourceCulture);
+            }
+        }
+        
+        internal static string ValueOutOfRange {
+            get {
+                return ResourceManager.GetString("ValueOutOfRange", resourceCulture);
+            }
+        }
+        
+        internal static string InvalidHttpUrl {
+            get {
+                return ResourceManager.GetString("InvalidHttpUrl", resourceCulture);
+            }
+        }
     }
 }

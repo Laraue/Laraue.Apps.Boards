@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 
 <root>
     <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
@@ -161,5 +161,23 @@
     </data>
     <data name="InvalidOrganizationSlug" xml:space="preserve">
         <value>The slug must be 3-64 lowercase letters and digits, with single hyphens between them, e.g. acme-studio.</value>
+    </data>
+    <data name="OwnPermissionsCannotBeChanged" xml:space="preserve">
+        <value>An admin can't change their own permissions</value>
+    </data>
+    <data name="OwnerPermissionsCannotBeChanged" xml:space="preserve">
+        <value>Only the owner can change the owner's permissions</value>
+    </data>
+    <data name="AdminAccessLevelExceedsOwn" xml:space="preserve">
+        <value>An admin can't grant admin access they don't have: {0}</value>
+    </data>
+    <data name="AdminAccessLevelOfTargetExceedsOwn" xml:space="preserve">
+        <value>An admin can't change the permissions of an admin who has access they don't: {0}</value>
+    </data>
+    <data name="ValueOutOfRange" xml:space="preserve">
+        <value>The value must be from {0} to {1}</value>
+    </data>
+    <data name="InvalidHttpUrl" xml:space="preserve">
+        <value>The {0} field is not a valid http or https URL.</value>
     </data>
 </root>
