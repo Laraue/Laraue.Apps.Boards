@@ -365,6 +365,108 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
                 }));
     }
     
+    [Theory]
+    [InlineData("acme-demo")]
+    [InlineData("acme2")]
+    [InlineData("studio-42-team")]
+    public async Task CreateOrganization_ShouldCreateOrganization_WhenSlugFollowsRule(string slug)
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+
+        var response = await _organizationsController
+            .WithUserAuthorization(userId)
+            .Execute(x => x.Create(
+                new CreateOrganizationRequest
+                {
+                    Name = "Acme Demo",
+                    Color = "#ffffff",
+                    Slug = slug,
+                }));
+
+        Assert.Equal(slug, response!.Slug);
+    }
+
+    [Theory]
+    [InlineData("Acme")]
+    [InlineData("acme_demo")]
+    [InlineData("acme demo")]
+    [InlineData("-acme")]
+    [InlineData("acme-")]
+    [InlineData("acme--demo")]
+    [InlineData("ac")]
+    public async Task CreateOrganization_ShouldReturn400_WhenSlugBreaksRule(string slug)
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _organizationsController
+            .WithUserAuthorization(userId)
+            .Execute(x => x.Create(
+                new CreateOrganizationRequest
+                {
+                    Name = "Acme Demo",
+                    Color = "#ffffff",
+                    Slug = slug,
+                })));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+        Assert.Equal(0, await testScope.Database.Organizations.CountAsyncEF());
+    }
+
+    [Fact]
+    public async Task UpdateOrganization_ShouldReturn400_WhenNewSlugBreaksRule()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var entity = await testScope.InitializeOrganization(userId);
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _adminOrganizationsController
+            .WithUserAuthorization(userId)
+            .Execute(x => x.Update(
+                entity.Id,
+                new EditOrganizationRequest
+                {
+                    Name = "Org 2",
+                    Color = "#000000",
+                    Slug = "acme_demo",
+                })));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+
+        var organization = await testScope.Database.Organizations.SingleAsync();
+        Assert.NotEqual("acme_demo", organization.Slug);
+    }
+
+    [Fact]
+    public async Task UpdateOrganization_ShouldKeepSlug_WhenUnchangedSlugPredatesRule()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var entity = await testScope.InitializeOrganization(userId);
+
+        await testScope.Database.Organizations
+            .Where(x => x.Id == entity.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Slug, "Ivan_99"));
+
+        await _adminOrganizationsController
+            .WithUserAuthorization(userId)
+            .Execute(x => x.Update(
+                entity.Id,
+                new EditOrganizationRequest
+                {
+                    Name = "Org 2",
+                    Color = "#000000",
+                    Slug = "Ivan_99",
+                }));
+
+        var organization = await testScope.Database.Organizations
+            .AsNoTracking()
+            .SingleAsync();
+        Assert.Equal("Org 2", organization.Name);
+        Assert.Equal("Ivan_99", organization.Slug);
+    }
+
     [Fact]
     public async Task User_ShouldNotUpdateOrganization_WhenHasNoAccess()
     {

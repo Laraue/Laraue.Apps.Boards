@@ -2529,6 +2529,39 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Null(linkedChat.UnlinkedAt);
     }
 
+    [Theory]
+    [InlineData("Ivan_99", "ivan99")]
+    [InlineData("a_b", "user")]
+    [InlineData(null, "user")]
+    public async Task NewMessage_ShouldGivePersonalOrganizationValidSlug_WhenUsernameBreaksSlugRule(
+        string? username,
+        string expectedSlug)
+    {
+        using var host = GetTelegramTestHost();
+
+        await host.SendUpdateAsync(new Update
+        {
+            Message = new Message
+            {
+                From = new User
+                {
+                    Id = 778,
+                    Username = username,
+                },
+                Id = 1,
+                Text = "Test message",
+                Chat = PrivateChat,
+            }
+        });
+
+        var scope = host.CreateScope();
+        var db = scope.GetDatabaseContext();
+
+        var userOrganization = Assert.Single(await db.Organizations.ToListAsyncLinqToDB());
+        Assert.Equal(expectedSlug, userOrganization.Slug);
+        Assert.True(OrganizationSlug.IsValid(userOrganization.Slug));
+    }
+
     [Fact]
     public async Task NewMessage_ShouldInitializeUser_Always()
     {

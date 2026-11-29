@@ -101,9 +101,13 @@ public class OrganizationDefaults
         };
     }
 
-    public static string GetPersonalOrganizationSlug(string? telegramUserName)
+    /// <summary>
+    /// A personal organization's slug from the Telegram username or the email's local part, made to follow
+    /// <see cref="OrganizationSlug"/> (BRD-391).
+    /// </summary>
+    public static string GetPersonalOrganizationSlug(string? name)
     {
-        return telegramUserName ?? "user";
+        return OrganizationSlug.FromName(name);
     }
     
     public static string GetPersonalOrganizationName(string? languageCode)
