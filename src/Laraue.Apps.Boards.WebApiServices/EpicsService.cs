@@ -180,7 +180,7 @@ public class EpicsService(
                 var query = spaces.SelectMany(x => x.Epics!);
 
                 if (!string.IsNullOrEmpty(request.SearchString))
-                    query = query.Where(x => EF.Functions.ILike(x.Name, request.SearchString.AsSearchable()));
+                    query = query.Where(x => EF.Functions.ILike(x.Name, request.SearchString.AsSearchable(), SearchExtensions.EscapeCharacter));
 
                 return query
                     .OrderByDescending(x => x.Id)

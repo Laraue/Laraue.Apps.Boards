@@ -17,7 +17,8 @@ namespace Laraue.Apps.Boards.IntegrationTests;
 /// <summary>
 /// A token carrying an older <c>User.TokenVersion</c> than the user's current one is rejected on
 /// every web host (BRD-222). Merging a user through account linking, which bumps the version, is
-/// covered in <see cref="ConnectedAccountsControllerTests"/>.
+/// covered in <see cref="ConnectedAccountsControllerTests"/>. An organization token also stops working once
+/// its user leaves or is removed from the organization (BRD-350).
 /// </summary>
 [Collection("IntegrationTest")]
 public class TokenVersionTests(WebApiTestHost host, RetroWebApiTestHost retroHost)
@@ -134,6 +135,82 @@ public class TokenVersionTests(WebApiTestHost host, RetroWebApiTestHost retroHos
             .Controller<RetroController>(host.Services)
             .WithOrganizationAuthorization(organization.Id, userId, tokenVersion: 1)
             .Execute(x => x.Get(RetrosPage(), default));
+    }
+
+    [Fact]
+    public async Task GetSpaces_ShouldReturnUnauthorized_WhenMemberWasRemovedFromOrganization()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var memberId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(memberId, builder => builder.SetGlobalAccessLevel(x => x.CanRead = true)));
+
+        // The member's token works - and is cached as a member's - before the removal.
+        await host
+            .Controller<SpacesController>()
+            .WithOrganizationAuthorization(organization.Id, memberId)
+            .Execute(x => x.GetAll(default));
+
+        await host
+            .Controller<AdminOrganizationsController>()
+            .WithOrganizationAuthorization(organization.Id, ownerId)
+            .Execute(x => x.RevokeAccess(organization.Users![1].Id));
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => host
+            .Controller<SpacesController>()
+            .WithOrganizationAuthorization(organization.Id, memberId)
+            .Execute(x => x.GetAll(default)));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetSpaces_ShouldReturnUnauthorized_WhenMemberLeftOrganization()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var memberId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(memberId, builder => builder.SetGlobalAccessLevel(x => x.CanRead = true)));
+
+        await host
+            .Controller<SpacesController>()
+            .WithOrganizationAuthorization(organization.Id, memberId)
+            .Execute(x => x.GetAll(default));
+
+        await host
+            .Controller<OrganizationsController>()
+            .WithUserAuthorization(memberId)
+            .Execute(x => x.Leave(organization.Id));
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => host
+            .Controller<SpacesController>()
+            .WithOrganizationAuthorization(organization.Id, memberId)
+            .Execute(x => x.GetAll(default)));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetUser_ShouldSucceed_WhenUserWasRemovedFromOrganization()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var memberId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(memberId));
+
+        await host
+            .Controller<AdminOrganizationsController>()
+            .WithOrganizationAuthorization(organization.Id, ownerId)
+            .Execute(x => x.RevokeAccess(organization.Users![1].Id));
+
+        // Only the organization's token is affected: the user token still works.
+        await host
+            .Controller<UserController>()
+            .WithUserAuthorization(memberId)
+            .Execute(x => x.GetAsync(default));
     }
 
     private static Task BumpTokenVersionAsync(WebApiTestHostScope testScope, Guid userId)

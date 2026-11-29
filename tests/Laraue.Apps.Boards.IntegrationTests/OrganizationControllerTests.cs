@@ -837,6 +837,127 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
     }
     
     [Fact]
+    public async Task SetUserPermissions_ShouldReturn403_WhenAdminGrantsAdminAccessTheyDoNotHave()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var adminId = await testScope.CreateUser();
+        var memberId = await testScope.CreateUser();
+
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(adminId, builder => builder.SetAdminAccessLevel(AdminAccessLevel.Manage))
+            .AddUser(memberId));
+
+        var request = new SetPermissionsRequest
+        {
+            UserPermissions = new UserPermissions { Admin = AdminAccessLevel.All }
+        };
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _adminOrganizationsController
+            .WithOrganizationAuthorization(organization.Id, adminId)
+            .Execute(x => x.SetUserPermissions(organization.Users![2].Id, request)));
+        Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
+
+        var member = await testScope.Database.OrganizationUsers
+            .AsNoTracking()
+            .FirstAsyncEF(x => x.Id == organization.Users![2].Id);
+        Assert.Equal(AdminAccessLevel.None, member.AdminAccessLevel);
+    }
+
+    [Fact]
+    public async Task SetUserPermissions_ShouldGrantAdminAccess_WhenAdminHasIt()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var adminId = await testScope.CreateUser();
+        var memberId = await testScope.CreateUser();
+
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(adminId, builder => builder
+                .SetAdminAccessLevel(AdminAccessLevel.Manage | AdminAccessLevel.MassMove))
+            .AddUser(memberId));
+
+        var request = new SetPermissionsRequest
+        {
+            UserPermissions = new UserPermissions { Admin = AdminAccessLevel.MassMove }
+        };
+
+        await _adminOrganizationsController
+            .WithOrganizationAuthorization(organization.Id, adminId)
+            .Execute(x => x.SetUserPermissions(organization.Users![2].Id, request));
+
+        var member = await testScope.Database.OrganizationUsers
+            .AsNoTracking()
+            .FirstAsyncEF(x => x.Id == organization.Users![2].Id);
+        Assert.Equal(AdminAccessLevel.MassMove, member.AdminAccessLevel);
+    }
+
+    [Fact]
+    public async Task SetUserPermissions_ShouldReturn403_WhenAdminChangesOwnPermissions()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var adminId = await testScope.CreateUser();
+
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(adminId, builder => builder.SetAdminAccessLevel(AdminAccessLevel.Manage)));
+
+        var request = new SetPermissionsRequest
+        {
+            UserPermissions = new UserPermissions { Admin = AdminAccessLevel.Manage }
+        };
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _adminOrganizationsController
+            .WithOrganizationAuthorization(organization.Id, adminId)
+            .Execute(x => x.SetUserPermissions(organization.Users![1].Id, request)));
+        Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task SetUserPermissions_ShouldReturn403_WhenAdminChangesOwnerPermissions()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var adminId = await testScope.CreateUser();
+
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(adminId, builder => builder.SetAdminAccessLevel(AdminAccessLevel.All)));
+
+        var request = new SetPermissionsRequest
+        {
+            UserPermissions = new UserPermissions()
+        };
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _adminOrganizationsController
+            .WithOrganizationAuthorization(organization.Id, adminId)
+            .Execute(x => x.SetUserPermissions(organization.Users![0].Id, request)));
+        Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task SetUserPermissions_ShouldReturn403_WhenAdminChangesAdminWithMoreAccess()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var adminId = await testScope.CreateUser();
+        var seniorAdminId = await testScope.CreateUser();
+
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(adminId, builder => builder.SetAdminAccessLevel(AdminAccessLevel.Manage))
+            .AddUser(seniorAdminId, builder => builder.SetAdminAccessLevel(AdminAccessLevel.All)));
+
+        var request = new SetPermissionsRequest
+        {
+            UserPermissions = new UserPermissions()
+        };
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _adminOrganizationsController
+            .WithOrganizationAuthorization(organization.Id, adminId)
+            .Execute(x => x.SetUserPermissions(organization.Users![2].Id, request)));
+        Assert.Equal(HttpStatusCode.Forbidden, ex.StatusCode);
+    }
+
+    [Fact]
     public async Task User_ShouldViewPermissionsOfNewEmployeeInOwnedOrganization_Always()
     {
         using var testScope = host.CreateTestScope();
@@ -1634,7 +1755,7 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
     }
 
     [Fact]
-    public async Task UpdateMemberProfile_ShouldReturn404_WhenUserIsNotMember()
+    public async Task UpdateMemberProfile_ShouldReturn401_WhenUserIsNotMember()
     {
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
@@ -1647,7 +1768,8 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
                 new UpdateMemberProfileRequest { DisplayName = "Ivan", Color = Palette.FirstColor },
                 default)));
 
-        Assert.Equal(HttpStatusCode.NotFound, exception.StatusCode);
+        // An organization token of a non-member is rejected by authentication itself (BRD-350).
+        Assert.Equal(HttpStatusCode.Unauthorized, exception.StatusCode);
     }
 
     [Fact]

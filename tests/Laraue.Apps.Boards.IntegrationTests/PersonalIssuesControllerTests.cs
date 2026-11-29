@@ -1,4 +1,5 @@
-﻿using Laraue.Apps.Boards.DataAccess.Enums;
+﻿using System.Net;
+using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Apps.Boards.IntegrationTests.Infrastructure;
 using Laraue.Apps.Boards.Services;
@@ -1036,6 +1037,55 @@ public class PersonalIssuesControllerTests(WebApiTestHost host)  : IClassFixture
         Assert.Empty(historyChange.Items!);
     }
     
+    [Fact]
+    public async Task UpdateComment_ShouldReturn404_WhenCommentBelongsToAnotherOrganization()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var commentOrganization = await InitializeOrganizationWithComment(testScope, userId);
+        var otherOrganization = await testScope.InitializeOrganization(userId);
+        var comment = Assert.Single(commentOrganization.GetIssueData(1, 1, 0, 0).Issue.IssueComments!);
+
+        // The user owns the comment, but the token is for another organization.
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _issuesController
+            .WithOrganizationAuthorization(otherOrganization.Id, userId)
+            .Execute(x => x.UpdateComment(comment.Id, new UpdateCommentRequest { Text = "Changed" })));
+        Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
+
+        var stored = await testScope.Database.IssueComments.AsNoTracking().SingleAsyncEF(x => x.Id == comment.Id);
+        Assert.Equal("New comment", stored.Text);
+    }
+
+    [Fact]
+    public async Task DeleteComment_ShouldReturn404_WhenCommentBelongsToAnotherOrganization()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var commentOrganization = await InitializeOrganizationWithComment(testScope, userId);
+        var otherOrganization = await testScope.InitializeOrganization(userId);
+        var comment = Assert.Single(commentOrganization.GetIssueData(1, 1, 0, 0).Issue.IssueComments!);
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _issuesController
+            .WithOrganizationAuthorization(otherOrganization.Id, userId)
+            .Execute(x => x.DeleteComment(comment.Id)));
+        Assert.Equal(HttpStatusCode.NotFound, ex.StatusCode);
+
+        var stored = await testScope.Database.IssueComments.AsNoTracking().SingleAsyncEF(x => x.Id == comment.Id);
+        Assert.Null(stored.DeletedAt);
+    }
+
+    private static Task<Organization> InitializeOrganizationWithComment(WebApiTestHostScope testScope, Guid userId)
+    {
+        return testScope.InitializePersonalOrganization(
+            userId,
+            o => o
+                .AddSpace(userId, s => s
+                    .AddEpic(userId, e => e
+                        .AddIssue(userId, 0, i => i
+                            .AddComment(userId, "New comment")
+                            .WithContent("Hi")))));
+    }
+
     [Fact]
     public async Task User_ShouldReorderIssues_Always()
     {

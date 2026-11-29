@@ -296,7 +296,7 @@ public record UpdateSpaceRequest
 public record SpaceLinkRequest
 {
     [Required]
-    [Url]
+    [HttpUrl]
     [MaxLength(Constraints.MaxSpaceLinkUrlLength)]
     public required string Url { get; init; }
 

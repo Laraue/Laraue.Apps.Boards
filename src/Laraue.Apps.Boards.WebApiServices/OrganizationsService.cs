@@ -67,7 +67,8 @@ public class OrganizationsService(
     DatabaseContext context,
     IAuthService authService,
     IAccessService accessService,
-    IUsageLimitService usageLimitService)
+    IUsageLimitService usageLimitService,
+    ITokenVersionCache tokenVersionCache)
     : IOrganizationsService
 {
     public async Task<OrganizationListDto[]> GetOrganizations(
@@ -195,6 +196,8 @@ public class OrganizationsService(
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await coreOrganizationsService.RemoveMember(member.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        await tokenVersionCache.RemoveMember(request.UserId, request.OrganizationId, cancellationToken);
     }
 
     public async Task<string> Login(LoginRequest request, CancellationToken cancellationToken)

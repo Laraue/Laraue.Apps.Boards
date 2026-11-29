@@ -106,7 +106,7 @@ public static class WebApplicationBuilderExtensions
                 .AddScoped<ExceptionHandleMiddleware>();
             
             builder.Services
-                .AddControllers()
+                .AddControllers(options => options.Filters.Add<PaginationLimitsFilter>())
                 .AddJsonOptions(options =>
                 {
                     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());

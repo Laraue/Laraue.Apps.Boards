@@ -880,6 +880,12 @@ public class IssuesService(
         UpdateCommentRequest request,
         CancellationToken cancellationToken)
     {
+        // The comment's issue must be readable in the caller's organization first (BRD-350): owning the comment isn't
+        // enough - a former member, or a token of another organization, mustn't reach it.
+        await accessService.GetAccessLevelsByCommentId(request.AuthData, request.CommentId, includeDeleted: false, cancellationToken)
+            .OrThrowNotFound(string.Format(ErrorMessages.EntityNotFoundOrNotAccessible, "Comment", request.CommentId))
+            .EnsureOrThrowForbidden(a => a.CanRead, string.Format(ErrorMessages.EntityActionForbidden, "Comment", request.CommentId, "read"));
+
         var comment = await context.ActiveIssueComments()
             .Where(x => x.Id == request.CommentId)
             .Select(x => new
@@ -911,6 +917,12 @@ public class IssuesService(
 
     public async Task DeleteIssueComment(DeleteCommentRequest request, CancellationToken cancellationToken)
     {
+        // The comment's issue must be readable in the caller's organization first (BRD-350): owning the comment isn't
+        // enough - a former member, or a token of another organization, mustn't reach it.
+        await accessService.GetAccessLevelsByCommentId(request.AuthData, request.CommentId, includeDeleted: false, cancellationToken)
+            .OrThrowNotFound(string.Format(ErrorMessages.EntityNotFoundOrNotAccessible, "Comment", request.CommentId))
+            .EnsureOrThrowForbidden(a => a.CanRead, string.Format(ErrorMessages.EntityActionForbidden, "Comment", request.CommentId, "read"));
+
         var entity = await context.ActiveIssueComments()
             .Where(x => x.Id == request.CommentId)
             .Select(x => new
