@@ -12,13 +12,13 @@ using Microsoft.Extensions.Options;
 namespace Laraue.Apps.Boards.WebApiServices;
 
 /// <summary>
-/// Accounts that sign in with an email and a password (BRD-383) - only app review accounts, for directory
-/// reviewers who can't use Telegram or Google. Nobody can sign up this way: an account exists only while it's in
-/// this list. Section <c>PasswordAccounts</c>.
+/// Demo accounts, the only ones that sign in with an email and a password (BRD-383) - for directory reviewers who
+/// can't use Telegram or Google. Nobody can sign up this way: an account exists only while it's in this list.
+/// Section <c>DemoAccounts</c>.
 /// </summary>
-public class PasswordAccountsOptions
+public class DemoAccountsOptions
 {
-    public List<PasswordAccountOptions> Accounts { get; set; } = [];
+    public List<DemoAccountOptions> Accounts { get; set; } = [];
 
     /// <summary>
     /// Sign-in attempts the whole host accepts per minute on <c>/api/user/auth-via-password</c>, across every
@@ -33,7 +33,7 @@ public class PasswordAccountsOptions
     }
 }
 
-public class PasswordAccountOptions
+public class DemoAccountOptions
 {
     [Required]
     public required string Email { get; set; }
@@ -71,7 +71,7 @@ public interface IPasswordAuthService
 }
 
 public class PasswordAuthService(
-    IOptions<PasswordAccountsOptions> options,
+    IOptions<DemoAccountsOptions> options,
     DatabaseContext context,
     ICoreUserService coreUserService,
     UserIdentityService.UserIdentityServiceClient identityClient,

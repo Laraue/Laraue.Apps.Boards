@@ -5,14 +5,14 @@ using Microsoft.Extensions.Logging;
 namespace Laraue.Apps.Boards.WebApiServices;
 
 /// <summary>
-/// Sets up the configured app review accounts once per start (BRD-383, see
+/// Sets up the configured demo accounts once per start (BRD-383, see
 /// <see cref="IPasswordAuthService.SetUpConfiguredAccounts"/>). WebApiHost only. A failure is logged, not retried:
 /// the host keeps running without the accounts, and the next start tries again.
 /// </summary>
-public sealed class PasswordAccountsSetUpService(
+public sealed class DemoAccountsSetUpService(
     IServiceScopeFactory scopeFactory,
     IHostApplicationLifetime lifetime,
-    ILogger<PasswordAccountsSetUpService> logger)
+    ILogger<DemoAccountsSetUpService> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -33,7 +33,7 @@ public sealed class PasswordAccountsSetUpService(
         }
         catch (Exception e) when (!stoppingToken.IsCancellationRequested)
         {
-            logger.LogError(e, "Couldn't set up the password accounts");
+            logger.LogError(e, "Couldn't set up the demo accounts");
         }
     }
 }

@@ -122,7 +122,7 @@ public class PasswordAuthControllerTests(WebApiTestHost host) : IClassFixture<We
         using var testScope = host.CreateTestScope();
         using var limitedHost = host.WithWebHostBuilder(
             builder => builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["PasswordAccounts:SignInPermitsPerMinute"] = "1" })));
+                new Dictionary<string, string?> { ["DemoAccounts:SignInPermitsPerMinute"] = "1" })));
         using var client = limitedHost.CreateClient();
         var request = new PasswordAuthRequest { Email = "someone@laraue.test", Password = Password };
 

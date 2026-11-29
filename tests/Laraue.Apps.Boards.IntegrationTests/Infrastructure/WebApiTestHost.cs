@@ -140,7 +140,7 @@ public class WebApiTestHost
 
             // It would create users while tests clean the database; tests that need the accounts set them up
             // themselves (PasswordAuthControllerTests).
-            services.Remove(services.Single(x => x.ImplementationType == typeof(PasswordAccountsSetUpService)));
+            services.Remove(services.Single(x => x.ImplementationType == typeof(DemoAccountsSetUpService)));
             services.AddSingleton(AiContentSummarizerMock.Object);
 
             // Overrides the real gRPC-backed client, which would otherwise try to reach a live

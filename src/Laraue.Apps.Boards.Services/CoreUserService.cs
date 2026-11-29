@@ -49,7 +49,7 @@ public interface ICoreUserService
     /// <summary>
     /// Email/password counterpart of <see cref="ResolveTelegramIdentity"/> (BRD-383): sets the password of the
     /// Laraue.Apps.Identity email/password account, creating its global user if the email is new. Only for
-    /// accounts Boards itself configures (app review accounts) - there's no sign-up with a password.
+    /// accounts Boards itself configures (demo accounts) - there's no sign-up with a password.
     /// </summary>
     Task<NewUserIdentity> ResolvePasswordIdentity(
         string email,

@@ -46,15 +46,15 @@ public static class WebApplicationBuilderExtensions
 
             // App review accounts that sign in with a password (BRD-383). The limit is for the whole host: behind the
             // proxy every request comes from the same address.
-            builder.AddValidatedOptions<PasswordAccountsOptions>("PasswordAccounts");
+            builder.AddValidatedOptions<DemoAccountsOptions>("DemoAccounts");
             builder.Services.AddRateLimiter(options => options.RejectionStatusCode = StatusCodes.Status429TooManyRequests);
             builder.Services
                 .AddOptions<RateLimiterOptions>()
-                .Configure<IOptions<PasswordAccountsOptions>>((options, passwordAccounts) => options.AddFixedWindowLimiter(
+                .Configure<IOptions<DemoAccountsOptions>>((options, demoAccounts) => options.AddFixedWindowLimiter(
                     PasswordAuthController.RateLimitPolicy,
                     limiter =>
                     {
-                        limiter.PermitLimit = passwordAccounts.Value.SignInPermitsPerMinute;
+                        limiter.PermitLimit = demoAccounts.Value.SignInPermitsPerMinute;
                         limiter.Window = TimeSpan.FromMinutes(1);
                         limiter.QueueLimit = 0;
                     }));
@@ -63,7 +63,7 @@ public static class WebApplicationBuilderExtensions
                 .AddScoped<ITelegramAuthService, TelegramAuthService>()
                 .AddScoped<IGoogleAuthService, GoogleAuthService>()
                 .AddScoped<IPasswordAuthService, PasswordAuthService>()
-                .AddHostedService<PasswordAccountsSetUpService>()
+                .AddHostedService<DemoAccountsSetUpService>()
                 .AddScoped<IConnectedAccountsService, ConnectedAccountsService>()
                 .AddScoped<IBotWelcomeService, BotWelcomeService>()
                 .AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>()
