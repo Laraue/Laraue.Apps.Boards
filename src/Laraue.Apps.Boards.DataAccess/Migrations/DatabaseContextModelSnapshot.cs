@@ -1251,6 +1251,10 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("setup_completed_at");
 
+                    b.Property<bool?>("SetupDemoDataAdded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("setup_demo_data_added");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(64)

@@ -697,7 +697,9 @@ public class CoreOrganizationsService(
         var updatedCount = await context.ActiveOrganizations()
             .Where(x => x.Id == organizationId && x.SetupCompletedAt == null)
             .ExecuteUpdateAsync(
-                u => u.SetProperty(x => x.SetupCompletedAt, dateTimeProvider.UtcNow),
+                u => u
+                    .SetProperty(x => x.SetupCompletedAt, dateTimeProvider.UtcNow)
+                    .SetProperty(x => x.SetupDemoDataAdded, demoDataAdded),
                 cancellationToken);
 
         if (updatedCount == 0)

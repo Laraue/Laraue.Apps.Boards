@@ -254,8 +254,13 @@ Prometheus on every host's `/_metrics` (`System.Diagnostics.Metrics`, meter `Lar
   (an issue they created, not counting web issues created up to their organization's setup completion - the setup
   window's demo data), `org_created` (a team organization, deleted ones too), `teammate_joined` (a team organization
   they own has another current member), `returned_d1`/`returned_w1` (`LastSeenAt` at least 1/7 days after sign-up -
-  "still coming back", since only the latest visit is kept). One query loads a row of flags per user; cohorts and
-  methods are split in memory.
+  "still coming back", since only the latest visit is kept), `eligible_d1`/`eligible_w1` (signed up at least 1/7 days
+  ago: the base for the two returned steps, so a 7d/30d cohort's retention leaves out users too new to have come back,
+  BRD-356). One query loads a row of flags per user; cohorts and methods are split in memory.
+  `boards_funnel_users_by_demo_data{cohort, demo_data, step}` (BRD-356) splits it by the setup window's choice,
+  `Organization.SetupDemoDataAdded` (set by `CompleteSetup`; the migration backfilled organizations that went through
+  the window by whether they had a web issue created up to the completion): `added` if any organization the user owns
+  added the demo issues, else `skipped` if one finished setup without them, else `no_setup`.
   Also in WebApiHost: `boards_storage_operations_pending` and `boards_storage_operations_oldest_age_seconds`, the
   Storage outbox (`StorageReferenceOperationsSender`, see "Uploaded files").
 - **Telegram**: TelegramHost also exports the `Laraue.Telegram.NET` meter (`LaraueTelegramTelemetry.SourceName`):
