@@ -159,4 +159,7 @@
     <data name="InvalidEmailOrPassword" xml:space="preserve">
         <value>Invalid email or password</value>
     </data>
+    <data name="InvalidOrganizationSlug" xml:space="preserve">
+        <value>The slug must be 3-64 lowercase letters and digits, with single hyphens between them, e.g. acme-studio.</value>
+    </data>
 </root>

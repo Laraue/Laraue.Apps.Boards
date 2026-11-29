@@ -139,6 +139,9 @@ public class OrganizationsService(
 
     public async Task<CreateOrganizationResponse> Create(CreateOrganizationRequest request, CancellationToken cancellationToken)
     {
+        if (!OrganizationSlug.IsValid(request.Slug))
+            throw new BadRequestException(nameof(CreateOrganizationRequest.Slug), ErrorMessages.InvalidOrganizationSlug);
+
         try
         {
             await usageLimitService.EnsureCanCreateOrganizationAsync(request.UserId, cancellationToken);
@@ -360,9 +363,10 @@ public record CreateOrganizationRequest
     [MinLength(3)]
     public required string Name { get; set; }
 
-    [MaxLength(64)]
-    [MinLength(3)]
-    [RegularExpression("[A-z]*")]
+    /// <summary>
+    /// Checked against <see cref="OrganizationSlug"/> by the service, which also refuses a too short one.
+    /// </summary>
+    [MaxLength(OrganizationSlug.MaxLength)]
     public required string Slug { get; set; }
 
     [MaxLength(7)]

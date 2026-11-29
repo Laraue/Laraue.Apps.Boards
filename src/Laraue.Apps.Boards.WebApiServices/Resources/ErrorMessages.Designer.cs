@@ -326,5 +326,11 @@ namespace Laraue.Apps.Boards.WebApiServices.Resources {
                 return ResourceManager.GetString("InvalidEmailOrPassword", resourceCulture);
             }
         }
+        
+        internal static string InvalidOrganizationSlug {
+            get {
+                return ResourceManager.GetString("InvalidOrganizationSlug", resourceCulture);
+            }
+        }
     }
 }

@@ -248,7 +248,7 @@ public class CoreUserService(
 
         AddPersonalWorkspace(
             user.Id,
-            OrganizationDefaults.GetPersonalOrganizationSlug(ToSlug(emailLocalPart)),
+            OrganizationDefaults.GetPersonalOrganizationSlug(emailLocalPart),
             profile.LanguageCode,
             timestamp,
             identity.Profile);
@@ -306,7 +306,7 @@ public class CoreUserService(
 
         AddPersonalWorkspace(
             user.Id,
-            OrganizationDefaults.GetPersonalOrganizationSlug(ToSlug(GetEmailLocalPart(email))),
+            OrganizationDefaults.GetPersonalOrganizationSlug(GetEmailLocalPart(email)),
             languageCode: null,
             timestamp,
             identity.Profile);
@@ -621,24 +621,6 @@ public class CoreUserService(
         var atIndex = email?.IndexOf('@') ?? -1;
 
         return atIndex > 0 ? email![..atIndex] : null;
-    }
-
-    /// <summary>
-    /// Keeps only ASCII letters/digits, lowercased - an email local part can contain characters
-    /// ('.', '+', '-') that don't belong in an organization URL slug. Null if nothing is left.
-    /// </summary>
-    private static string? ToSlug(string? value)
-    {
-        if (value is null)
-            return null;
-
-        var slug = new string(value
-            .Where(char.IsAsciiLetterOrDigit)
-            .Select(char.ToLowerInvariant)
-            .Take(32)
-            .ToArray());
-
-        return slug.Length > 0 ? slug : null;
     }
 
     /// <summary>

@@ -107,6 +107,17 @@ public class AdminOrganizationsService(
             "Updating organization",
             cancellationToken);
 
+        if (!OrganizationSlug.IsValid(request.Slug))
+        {
+            var currentSlug = await context.Organizations
+                .Where(x => x.Id == request.Id)
+                .Select(x => x.Slug)
+                .FirstAsync(cancellationToken);
+
+            if (request.Slug != currentSlug)
+                throw new BadRequestException(nameof(EditOrganizationRequest.Slug), ErrorMessages.InvalidOrganizationSlug);
+        }
+
         await coreOrganizationsService.Update(
             request.Id,
             setters => setters
@@ -468,9 +479,11 @@ public record EditOrganizationRequest
     [MinLength(3)]
     public required string Name { get; set; }
 
-    [MaxLength(64)]
-    [MinLength(3)]
-    [RegularExpression("[A-z]*")]
+    /// <summary>
+    /// Checked against <see cref="OrganizationSlug"/> by the service, which also refuses a too short one. An unchanged slug
+    /// is kept as is, so an organization whose slug predates the rule (BRD-391) can still save its other settings.
+    /// </summary>
+    [MaxLength(OrganizationSlug.MaxLength)]
     public required string Slug { get; set; }
 
     [MaxLength(7)]
