@@ -15,7 +15,8 @@ namespace Laraue.Apps.Boards.WebApiServices.Metrics;
 /// <summary>
 /// Gauges of Boards' state, read from the database: how many issues, epics, organizations and retros there are now,
 /// how many people used Boards in the last day, week and month, and how far the people who signed up got
-/// (<c>boards.funnel.users</c>, BRD-348). They answer "what is true now" and survive a
+/// (<c>boards.funnel.users</c>, BRD-348). Internal users (BoardsMetrics:InternalGlobalUserIds) are left out of all of
+/// them, content included (BRD-393). They answer "what is true now" and survive a
 /// restart, which event counters cannot - plot them over time to see the totals change. Registered by
 /// <c>WebApiHost</c> only; refreshed in the background, a scrape only reads the last snapshot. With several
 /// replicas each publishes the same numbers, so query them with <c>max()</c>.
@@ -103,27 +104,30 @@ public sealed class BoardsStateMetrics : BackgroundService
         meter.CreateObservableGauge(
             "boards.issues",
             () => Measurements(_snapshot.Issues, "state"),
-            description: "Issues now, by state: active (not completed) or completed. Deleted issues are not counted, see boards_issues_soft_deleted; the total is the sum.");
+            description: "Issues now, by state: active (not completed) or completed. Deleted issues are not counted, see boards_issues_soft_deleted; the total is the sum. Issues of internal users (BoardsMetrics:InternalGlobalUserIds), their API keys included, are left out.");
 
-        meter.CreateObservableGauge(
+        meter.CreateObservableGauge<long>(
             "boards.issues.soft_deleted",
-            () => _snapshot.DeletedIssues,
-            description: "Soft-deleted issues now, including those deleted with their space, epic or organization. boards_issues plus this is every issue ever created.");
+            // Nothing before the first refresh: a 0 would read as every deleted issue gone (BRD-393).
+            () => _snapshot.DeletedIssues is { } deletedIssues
+                ? [new Measurement<long>(deletedIssues)]
+                : Array.Empty<Measurement<long>>(),
+            description: "Soft-deleted issues now, including those deleted with their space, epic or organization. boards_issues plus this is every issue ever created. Issues of internal users (BoardsMetrics:InternalGlobalUserIds) are left out.");
 
         meter.CreateObservableGauge(
             "boards.epics",
             () => Measurements(_snapshot.Epics, "status"),
-            description: "Epics now, by status (new, active, done). Deleted epics are not counted.");
+            description: "Epics now, by status (new, active, done). Deleted epics are not counted. Epics of organizations owned by internal users (BoardsMetrics:InternalGlobalUserIds) are left out.");
 
         meter.CreateObservableGauge(
             "boards.organizations",
             () => Measurements(_snapshot.Organizations, "type"),
-            description: "Organizations now, by type: organization, or the personal one every user gets. Deleted ones are not counted.");
+            description: "Organizations now, by type: organization, or the personal one every user gets. Deleted ones are not counted. Organizations owned by internal users (BoardsMetrics:InternalGlobalUserIds) are left out.");
 
         meter.CreateObservableGauge(
             "boards.retros",
             () => Measurements(_snapshot.Retros, "state"),
-            description: "Retros ever started and not deleted with their organization, by state: running or finished. The total is the sum.");
+            description: "Retros ever started and not deleted with their organization, by state: running or finished. The total is the sum. Retros started by internal users (BoardsMetrics:InternalGlobalUserIds) are left out.");
 
         meter.CreateObservableGauge(
             "boards.active_users",
@@ -206,33 +210,39 @@ public sealed class BoardsStateMetrics : BackgroundService
         var context = scope.ServiceProvider.GetRequiredService<DatabaseContext>();
         var now = _dateTimeProvider.UtcNow;
 
+        // Every metric below leaves out the team's own accounts (BoardsMetricsOptions.InternalGlobalUserIds): issues,
+        // organizations and retros by their owner, epics by their organization's owner.
+        var internalUserIds = _internalGlobalUserIds;
+
         var issues = await context.ActiveIssues()
+            .Where(x => !internalUserIds.Contains(x.Owner!.GlobalUserId))
             .GroupBy(x => x.Status!.Category == StatusCategory.Completed)
             .Select(x => new { IsCompleted = x.Key, Count = x.LongCount() })
             .ToListAsync(cancellationToken);
 
         var deletedIssues = await context.Issues
             .Where(x => x.DeletedAt != null)
+            .Where(x => !internalUserIds.Contains(x.Owner!.GlobalUserId))
             .LongCountAsync(cancellationToken);
 
         var epics = await context.ActiveEpics()
+            .Where(x => !internalUserIds.Contains(x.Space!.Organization!.Owner!.GlobalUserId))
             .GroupBy(x => x.Status)
             .Select(x => new { Status = x.Key, Count = x.LongCount() })
             .ToListAsync(cancellationToken);
 
         var organizations = await context.ActiveOrganizations()
+            .Where(x => !internalUserIds.Contains(x.Owner!.GlobalUserId))
             .GroupBy(x => x.Type)
             .Select(x => new { Type = x.Key, Count = x.LongCount() })
             .ToListAsync(cancellationToken);
 
         var retros = await context.Retros
             .Where(x => x.Organization!.DeletedAt == null)
+            .Where(x => !internalUserIds.Contains(x.Owner!.GlobalUserId))
             .GroupBy(x => x.FinishedAt != null)
             .Select(x => new { IsFinished = x.Key, Count = x.LongCount() })
             .ToListAsync(cancellationToken);
-
-        // The user metrics below leave out the team's own accounts (BoardsMetricsOptions.InternalGlobalUserIds).
-        var internalUserIds = _internalGlobalUserIds;
 
         var activeUsers = new Dictionary<string, long>();
         foreach (var (label, window) in ActiveUserWindows)
@@ -521,7 +531,7 @@ public sealed class BoardsStateMetrics : BackgroundService
     private sealed record BotMessagesCount(string Window, string Kind, string Outcome, long Count);
 
     private sealed record Snapshot(
-        long DeletedIssues,
+        long? DeletedIssues,
         IReadOnlyDictionary<string, long> Issues,
         IReadOnlyDictionary<string, long> Epics,
         IReadOnlyDictionary<string, long> Organizations,
@@ -534,7 +544,7 @@ public sealed class BoardsStateMetrics : BackgroundService
         IReadOnlyList<FunnelByDemoDataCount> FunnelByDemoData)
     {
         public static readonly Snapshot Empty = new(
-            0,
+            null,
             new Dictionary<string, long>(),
             new Dictionary<string, long>(),
             new Dictionary<string, long>(),

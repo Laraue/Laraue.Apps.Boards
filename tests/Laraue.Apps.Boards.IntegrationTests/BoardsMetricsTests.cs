@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using Laraue.Apps.Boards.Common;
 using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.DataAccess.Models;
@@ -72,6 +73,44 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
 
         Assert.Contains(SeriesLines(metrics, "boards_issues_deleted_total"), line => !line.EndsWith(" 0"));
         Assert.Equal("1", GaugeValue(metrics, "boards_issues_soft_deleted"));
+    }
+
+    [Fact]
+    public async Task StateMetrics_ShouldNotReportDeletedIssues_WhenNotRefreshedYet()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+        var issueId = await CreateIssueAsync(testScope, organization, new Actor(userId));
+        await testScope.Database.Issues
+            .Where(x => x.Id == issueId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.DeletedAt, DateTime.UtcNow));
+
+        // A fresh instance on its own meter factory: the host's one was refreshed long ago.
+        await using var meterServices = new ServiceCollection()
+            .AddMetrics()
+            .BuildServiceProvider();
+        var meterFactory = meterServices.GetRequiredService<IMeterFactory>();
+        var stateMetrics = ActivatorUtilities.CreateInstance<BoardsStateMetrics>(host.Services, meterFactory);
+
+        var deletedIssues = new List<long>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, meterListener) =>
+        {
+            if (instrument.Meter.Scope == meterFactory && instrument.Name == "boards.issues.soft_deleted")
+            {
+                meterListener.EnableMeasurementEvents(instrument);
+            }
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, _, _) => deletedIssues.Add(value));
+        listener.Start();
+
+        listener.RecordObservableInstruments();
+        Assert.Empty(deletedIssues);
+
+        await stateMetrics.RefreshAsync(CancellationToken.None);
+        listener.RecordObservableInstruments();
+        Assert.Equal([1L], deletedIssues);
     }
 
     [Fact]
@@ -338,6 +377,17 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         var realOrganization = await testScope.InitializeOrganization(realUserId);
         await CreateIssueAsync(testScope, realOrganization, new Actor(realUserId));
 
+        // The internal user also deleted an issue and started a retro; content of theirs is left out too.
+        var deletedInternalIssueId = await CreateIssueAsync(testScope, internalOrganization, new Actor(internalUserId));
+        await testScope.Database.Issues
+            .Where(x => x.Id == deletedInternalIssueId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.DeletedAt, now));
+        await retroHost.Controller<RetroController>(host.Services)
+            .WithOrganizationAuthorization(internalOrganization.Id, internalUserId)
+            .Execute(x => x.Create(new CreateRetroRequest { Name = "Internal retro" }));
+        var realEpics = await testScope.Database.Epics
+            .CountAsync(x => x.DeletedAt == null && x.Space!.OrganizationId == realOrganization.Id);
+
         testScope.Database.UserBotMessages.AddRange(
             Welcome(internalUserId, now.AddHours(-1), BotMessageStatus.Sent),
             Welcome(realUserId, now.AddHours(-1), BotMessageStatus.Sent));
@@ -361,6 +411,15 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
             "cohort=\"7d\"",
             "method=\"telegram\"",
             "step=\"registered\""));
+
+        Assert.Equal("1", GaugeValue(metrics, "boards_issues", "state=\"active\""));
+        Assert.Equal("0", GaugeValue(metrics, "boards_issues_soft_deleted"));
+        Assert.Equal("1", GaugeValue(metrics, "boards_organizations", "type=\"organization\""));
+        Assert.Equal("0", GaugeValue(metrics, "boards_retros", "state=\"running\""));
+        Assert.Equal(
+            realEpics,
+            SeriesLines(metrics, "boards_epics")
+                .Sum(line => int.Parse(line[(line.LastIndexOf(' ') + 1)..])));
     }
 
     [Fact]
