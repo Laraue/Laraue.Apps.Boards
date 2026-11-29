@@ -403,6 +403,98 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         Assert.Equal("0", BySource("invite", "registered"));
     }
 
+    [Fact]
+    public async Task StateMetrics_ShouldSplitFunnelByDemoData_WhenUsersChoseDifferentlyInSetup()
+    {
+        using var testScope = host.CreateTestScope();
+        var now = DateTime.UtcNow;
+
+        // Signed up 3 days ago and added the demo issues; signed up 10 days ago, skipped them and created a card;
+        // never finished the setup.
+        var addedId = await testScope.CreateUser();
+        var addedOrganization = await testScope.InitializeOrganization(addedId);
+        var skippedId = await testScope.CreateUser();
+        var skippedOrganization = await testScope.InitializeOrganization(skippedId);
+        var noSetupId = await testScope.CreateUser();
+
+        var organizations = testScope.Services.GetRequiredService<ICoreOrganizationsService>();
+        foreach (var (organizationId, demoDataAdded) in new[] { (addedOrganization.Id, true), (skippedOrganization.Id, false) })
+        {
+            await testScope.Database.Organizations
+                .Where(x => x.Id == organizationId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.CreatedAt, now.AddDays(-3))
+                    .SetProperty(x => x.SetupCompletedAt, (DateTime?)null));
+            Assert.True(await organizations.CompleteSetup(organizationId, demoDataAdded, CancellationToken.None));
+        }
+
+        await CreateIssueAsync(testScope, skippedOrganization, new Actor(skippedId));
+        await UpdateUser(testScope, addedId, createdAt: now.AddDays(-3), lastSeenAt: now);
+        await UpdateUser(testScope, skippedId, createdAt: now.AddDays(-10), lastSeenAt: now);
+        await UpdateUser(testScope, noSetupId, createdAt: now.AddHours(-2), lastSeenAt: now);
+
+        await host.Services.GetRequiredService<BoardsStateMetrics>().RefreshAsync(CancellationToken.None);
+        var metrics = await ScrapeAsync(host.CreateClient());
+
+        string ByDemoData(string cohort, string demoData, string step) => GaugeValue(
+            metrics,
+            "boards_funnel_users_by_demo_data",
+            $"cohort=\"{cohort}\"",
+            $"demo_data=\"{demoData}\"",
+            $"step=\"{step}\"");
+
+        Assert.Equal(
+            [true, false],
+            await testScope.Database.Organizations
+                .Where(x => x.Id == addedOrganization.Id || x.Id == skippedOrganization.Id)
+                .OrderBy(x => x.Id == skippedOrganization.Id)
+                .Select(x => x.SetupDemoDataAdded == true)
+                .ToListAsync());
+
+        Assert.Equal("1", ByDemoData("7d", "added", "registered"));
+        Assert.Equal("1", ByDemoData("7d", "added", "setup_completed"));
+        Assert.Equal("0", ByDemoData("7d", "added", "first_issue"));
+        Assert.Equal("1", ByDemoData("7d", "added", "returned_d1"));
+        Assert.Equal("0", ByDemoData("7d", "skipped", "registered"));
+        Assert.Equal("1", ByDemoData("30d", "skipped", "setup_completed"));
+        Assert.Equal("1", ByDemoData("30d", "skipped", "first_issue"));
+        Assert.Equal("1", ByDemoData("7d", "no_setup", "registered"));
+        Assert.Equal("0", ByDemoData("7d", "no_setup", "setup_completed"));
+    }
+
+    [Fact]
+    public async Task StateMetrics_ShouldCountUsersOldEnoughForRetention_WhenTheySignedUpAtDifferentTimes()
+    {
+        using var testScope = host.CreateTestScope();
+        var now = DateTime.UtcNow;
+
+        // Signed up 2 hours, 3 days and 10 days ago: only the last two could have come back a day later, only the
+        // last one a week later.
+        foreach (var createdAt in new[] { now.AddHours(-2), now.AddDays(-3), now.AddDays(-10) })
+        {
+            var userId = await testScope.CreateUser();
+            await UpdateUser(testScope, userId, createdAt, lastSeenAt: now);
+        }
+
+        await host.Services.GetRequiredService<BoardsStateMetrics>().RefreshAsync(CancellationToken.None);
+        var metrics = await ScrapeAsync(host.CreateClient());
+
+        string Funnel(string cohort, string step) => GaugeValue(
+            metrics,
+            "boards_funnel_users",
+            $"cohort=\"{cohort}\"",
+            "method=\"telegram\"",
+            $"step=\"{step}\"");
+
+        Assert.Equal("3", Funnel("30d", "registered"));
+        Assert.Equal("2", Funnel("30d", "eligible_d1"));
+        Assert.Equal("2", Funnel("30d", "returned_d1"));
+        Assert.Equal("1", Funnel("30d", "eligible_w1"));
+        Assert.Equal("1", Funnel("30d", "returned_w1"));
+        Assert.Equal("1", Funnel("7d", "eligible_d1"));
+        Assert.Equal("0", Funnel("7d", "eligible_w1"));
+    }
+
     private static UserBotMessage Welcome(Guid userId, DateTime sentAt, BotMessageStatus status)
     {
         return new UserBotMessage

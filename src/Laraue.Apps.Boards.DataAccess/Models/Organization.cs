@@ -64,6 +64,13 @@ public class Organization
     public DateTime? SetupCompletedAt { get; set; }
 
     /// <summary>
+    /// Whether the setup window added its demo issues (BRD-356), set together with <see cref="SetupCompletedAt"/>.
+    /// Null while the setup isn't finished, and for organizations that never went through the window (set up before
+    /// BRD-293, where <see cref="SetupCompletedAt"/> equals the creation time).
+    /// </summary>
+    public bool? SetupDemoDataAdded { get; set; }
+
+    /// <summary>
     /// Spaces linked to the organization.
     /// </summary>
     public IList<Space>? Spaces { get; set; }

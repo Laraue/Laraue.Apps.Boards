@@ -50,6 +50,9 @@ public sealed class BoardsStateMetrics : BackgroundService
     /// <summary>
     /// Funnel steps in the order a user usually reaches them. Each is counted on its own: a user who created an
     /// organization without finishing its setup counts in <c>org_created</c> but not in <c>setup_completed</c>.
+    /// <c>eligible_d1</c>/<c>eligible_w1</c> are the users who signed up at least 1/7 days ago - the ones who could
+    /// have reached <c>returned_d1</c>/<c>returned_w1</c> - so retention in a 7d or 30d cohort divides by them rather
+    /// than by everyone who signed up (BRD-356).
     /// </summary>
     public static readonly string[] FunnelSteps =
     [
@@ -60,7 +63,15 @@ public sealed class BoardsStateMetrics : BackgroundService
         "teammate_joined",
         "returned_d1",
         "returned_w1",
+        "eligible_d1",
+        "eligible_w1",
     ];
+
+    public const string DemoDataAdded = "added";
+    public const string DemoDataSkipped = "skipped";
+    public const string DemoDataNoSetup = "no_setup";
+
+    private static readonly string[] DemoDataLabels = [DemoDataAdded, DemoDataSkipped, DemoDataNoSetup];
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IDateTimeProvider _dateTimeProvider;
@@ -143,7 +154,7 @@ public sealed class BoardsStateMetrics : BackgroundService
                 new KeyValuePair<string, object?>("cohort", x.Cohort),
                 new KeyValuePair<string, object?>("method", x.Method),
                 new KeyValuePair<string, object?>("step", x.Step))),
-            description: "Users who signed up in the cohort window (7d, 30d, all) and reached each step, by sign-in method (telegram, google, both). Steps: registered, setup_completed (finished the setup of an organization they own), first_issue (created an issue, not counting the setup's demo data), org_created (created a team organization), teammate_joined (a team organization they own has another member), returned_d1 and returned_w1 (seen at least 1 and 7 days after signing up). Internal users (BoardsMetrics:InternalGlobalUserIds) are left out.");
+            description: "Users who signed up in the cohort window (7d, 30d, all) and reached each step, by sign-in method (telegram, google, both). Steps: registered, setup_completed (finished the setup of an organization they own), first_issue (created an issue, not counting the setup's demo data), org_created (created a team organization), teammate_joined (a team organization they own has another member), returned_d1 and returned_w1 (seen at least 1 and 7 days after signing up), eligible_d1 and eligible_w1 (signed up at least 1 and 7 days ago: the base for returned_d1 and returned_w1). Internal users (BoardsMetrics:InternalGlobalUserIds) are left out.");
 
         meter.CreateObservableGauge(
             "boards.funnel.users_by_source",
@@ -153,6 +164,15 @@ public sealed class BoardsStateMetrics : BackgroundService
                 new KeyValuePair<string, object?>("source", x.Source),
                 new KeyValuePair<string, object?>("step", x.Step))),
             description: "The funnel of boards_funnel_users by where users signed up from (a link's ref/utm_source, the referring site, a bot /start parameter, a Mini App start_param, invite): one of BoardsMetrics:KnownSignUpSources, other for any other value, direct when there was none. Internal users are left out.");
+
+        meter.CreateObservableGauge(
+            "boards.funnel.users_by_demo_data",
+            () => _snapshot.FunnelByDemoData.Select(x => new Measurement<long>(
+                x.Count,
+                new KeyValuePair<string, object?>("cohort", x.Cohort),
+                new KeyValuePair<string, object?>("demo_data", x.DemoData),
+                new KeyValuePair<string, object?>("step", x.Step))),
+            description: "The funnel of boards_funnel_users by what the user chose in the setup window of the organizations they own: added (demo issues added in any of them), skipped (setup finished without them), no_setup (never finished one). Internal users are left out.");
     }
 
     public const string SourceOther = "other";
@@ -246,6 +266,7 @@ public sealed class BoardsStateMetrics : BackgroundService
         var funnelUsers = await GetFunnelUsers(context, internalUserIds, cancellationToken);
         var funnel = CountFunnel(funnelUsers, now);
         var funnelBySource = CountFunnelBySource(funnelUsers, now);
+        var funnelByDemoData = CountFunnelByDemoData(funnelUsers, now);
 
         _snapshot = new Snapshot(
             deletedIssues,
@@ -269,7 +290,8 @@ public sealed class BoardsStateMetrics : BackgroundService
             issuesCreatedInWindow,
             botMessagesInWindow,
             funnel,
-            funnelBySource);
+            funnelBySource,
+            funnelByDemoData);
     }
 
     public const string OutcomeFailed = "failed";
@@ -355,7 +377,11 @@ public sealed class BoardsStateMetrics : BackgroundService
                         && context.ActiveOrganizationUsers().Count(m => m.OrganizationId == o.Id) > 1),
                 u.LastSeenAt != null && u.LastSeenAt >= u.CreatedAt.AddDays(1),
                 u.LastSeenAt != null && u.LastSeenAt >= u.CreatedAt.AddDays(7),
-                u.SignUpSource))
+                u.SignUpSource,
+                context.Organizations
+                    .Any(o => o.OwnerId == u.Id && o.SetupDemoDataAdded == true),
+                context.Organizations
+                    .Any(o => o.OwnerId == u.Id && o.SetupDemoDataAdded == false)))
             .ToListAsync(cancellationToken);
     }
 
@@ -375,7 +401,7 @@ public sealed class BoardsStateMetrics : BackgroundService
 
                 foreach (var step in FunnelSteps)
                 {
-                    counts.Add(new FunnelCount(cohort, method, step, inCohort.LongCount(x => x.HasReached(step))));
+                    counts.Add(new FunnelCount(cohort, method, step, inCohort.LongCount(x => x.HasReached(step, now))));
                 }
             }
         }
@@ -393,8 +419,17 @@ public sealed class BoardsStateMetrics : BackgroundService
         bool TeammateJoined,
         bool ReturnedD1,
         bool ReturnedW1,
-        string? SignUpSource)
+        string? SignUpSource,
+        bool AddedDemoData,
+        bool SkippedDemoData)
     {
+        /// <summary>
+        /// One choice per user: added wins over skipped when they set up several organizations differently.
+        /// </summary>
+        public string DemoData => AddedDemoData
+            ? DemoDataAdded
+            : SkippedDemoData ? DemoDataSkipped : DemoDataNoSetup;
+
         public string Method => (HasTelegram, HasGoogle) switch
         {
             (true, true) => MethodBoth,
@@ -402,7 +437,7 @@ public sealed class BoardsStateMetrics : BackgroundService
             _ => MethodTelegram,
         };
 
-        public bool HasReached(string step) => step switch
+        public bool HasReached(string step, DateTime now) => step switch
         {
             "registered" => true,
             "setup_completed" => SetupCompleted,
@@ -411,6 +446,8 @@ public sealed class BoardsStateMetrics : BackgroundService
             "teammate_joined" => TeammateJoined,
             "returned_d1" => ReturnedD1,
             "returned_w1" => ReturnedW1,
+            "eligible_d1" => CreatedAt <= now.AddDays(-1),
+            "eligible_w1" => CreatedAt <= now.AddDays(-7),
             _ => throw new ArgumentOutOfRangeException(nameof(step), step, null),
         };
     }
@@ -443,7 +480,35 @@ public sealed class BoardsStateMetrics : BackgroundService
             {
                 foreach (var step in FunnelSteps)
                 {
-                    counts.Add(new FunnelBySourceCount(cohort, source, step, inCohort[source].LongCount(x => x.HasReached(step))));
+                    counts.Add(new FunnelBySourceCount(cohort, source, step, inCohort[source].LongCount(x => x.HasReached(step, now))));
+                }
+            }
+        }
+
+        return counts;
+    }
+
+    private sealed record FunnelByDemoDataCount(string Cohort, string DemoData, string Step, long Count);
+
+    /// <summary>
+    /// The same funnel by the demo data choice, every choice with every step from the first scrape (zeros included).
+    /// </summary>
+    private static List<FunnelByDemoDataCount> CountFunnelByDemoData(IReadOnlyList<FunnelUser> users, DateTime now)
+    {
+        var counts = new List<FunnelByDemoDataCount>();
+
+        foreach (var (cohort, window) in FunnelCohorts)
+        {
+            var since = window is null ? DateTime.MinValue : now - window.Value;
+            var inCohort = users
+                .Where(x => x.CreatedAt >= since)
+                .ToLookup(x => x.DemoData);
+
+            foreach (var demoData in DemoDataLabels)
+            {
+                foreach (var step in FunnelSteps)
+                {
+                    counts.Add(new FunnelByDemoDataCount(cohort, demoData, step, inCohort[demoData].LongCount(x => x.HasReached(step, now))));
                 }
             }
         }
@@ -465,7 +530,8 @@ public sealed class BoardsStateMetrics : BackgroundService
         IReadOnlyList<IssuesCreatedCount> IssuesCreatedInWindow,
         IReadOnlyList<BotMessagesCount> BotMessagesInWindow,
         IReadOnlyList<FunnelCount> Funnel,
-        IReadOnlyList<FunnelBySourceCount> FunnelBySource)
+        IReadOnlyList<FunnelBySourceCount> FunnelBySource,
+        IReadOnlyList<FunnelByDemoDataCount> FunnelByDemoData)
     {
         public static readonly Snapshot Empty = new(
             0,
@@ -474,6 +540,7 @@ public sealed class BoardsStateMetrics : BackgroundService
             new Dictionary<string, long>(),
             new Dictionary<string, long>(),
             new Dictionary<string, long>(),
+            [],
             [],
             [],
             [],
