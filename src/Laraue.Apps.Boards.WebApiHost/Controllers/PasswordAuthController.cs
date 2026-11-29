@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Laraue.Apps.Boards.WebApiHost.Controllers;
 
 /// <summary>
-/// Email/password sign-in for the configured app review accounts (BRD-383). There's no sign-up here.
+/// Email/password sign-in for the configured demo accounts (BRD-383). There's no sign-up here.
 /// </summary>
 [ApiController]
 [Route("/api/user")]
