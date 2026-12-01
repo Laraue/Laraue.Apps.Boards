@@ -10,6 +10,7 @@ using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.Services.Storage;
 using Laraue.Apps.Boards.Services.Attributes;
+using Laraue.Apps.Boards.Services.Backlog;
 using Laraue.Apps.Boards.Services.Members;
 using Laraue.Apps.Boards.Services.History;
 using Laraue.Apps.Boards.Services.Links;
@@ -54,6 +55,13 @@ public interface IIssuesService
     Task<string> Create(
         CreateIssueRequest request,
         CancellationToken ct);
+
+    /// <summary>
+    /// Creates an issue in the backlog of the request's space, in its single status (BRD-395).
+    /// </summary>
+    Task<string> CreateInBacklog(
+        CreateBacklogIssueRequest request,
+        CancellationToken ct);
     
     Task Update(
         UpdateIssueRequest request,
@@ -87,6 +95,13 @@ public interface IIssuesService
         UpdateIssuesStatusRequest request,
         CancellationToken ct);
 
+    /// <summary>
+    /// Moves issues to the backlog of the request's space, in its single status (BRD-395).
+    /// </summary>
+    Task<Dictionary<string, string>> MoveToBacklog(
+        MoveIssuesToBacklogRequest request,
+        CancellationToken ct);
+
     Task<ShortPaginatedResult<CommentDto>> GetIssueComments(
         GetIssueCommentsRequest request,
         CancellationToken ct);
@@ -115,6 +130,7 @@ public class IssuesService(
     IOrganizationHistoryReader organizationHistoryReader,
     IAgentRunsService agentRunsService,
     IAttributeSettingsReader attributeSettingsReader,
+    IBacklogStatusReader backlogStatusReader,
     ILogger<IssuesService> logger)
     : IIssuesService
 {
@@ -373,6 +389,34 @@ public class IssuesService(
             .OrThrowNotFound(string.Format(ErrorMessages.EntityNotFound, "Status", request.StatusId))
             .EnsureOrThrowNotFound(a => a.CanCreateIssue, string.Format(ErrorMessages.EntityActionForbidden, "Status", request.StatusId, "issue creation"));
 
+        return await CreateInStatus(request.StatusId, request, ct);
+    }
+
+    public async Task<string> CreateInBacklog(CreateBacklogIssueRequest request, CancellationToken ct)
+    {
+        var statusId = await GetBacklogStatusId(request.AuthData, request.SpaceKey, ct);
+
+        return await CreateInStatus(statusId, request, ct);
+    }
+
+    /// <summary>
+    /// The backlog status of the space, when the user can create issues there - creating and moving issues into a
+    /// status take the same permission (<see cref="IAccessService.CanMoveToStatus"/>).
+    /// </summary>
+    private async Task<long> GetBacklogStatusId(OrganizationAuthData authData, string spaceKey, CancellationToken ct)
+    {
+        var statusId = await backlogStatusReader.GetStatusIdBySpaceKey(authData.OrganizationId, spaceKey, ct);
+        if (statusId is null || !await accessService.CanMoveToStatus(authData, statusId.Value, ct))
+            throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "Space", spaceKey));
+
+        return statusId.Value;
+    }
+
+    /// <summary>
+    /// Creates the issue in a status the caller has already checked access to.
+    /// </summary>
+    private async Task<string> CreateInStatus(long statusId, IssueCreateFields request, CancellationToken ct)
+    {
         try
         {
             await usageLimitService.EnsureCanCreateIssueAsync(request.AuthData.OrganizationId, request.AuthData.UserId, ct);
@@ -400,7 +444,7 @@ public class IssuesService(
         
         await using var transaction = await context.Database.BeginTransactionAsync(ct);
         
-        var issueCreate = new IssueCreateRequest(request.StatusId, dateTimeProvider.UtcNow, title, isTitleSetExplicitly: hasTitle)
+        var issueCreate = new IssueCreateRequest(statusId, dateTimeProvider.UtcNow, title, isTitleSetExplicitly: hasTitle)
             .SetContent(request.Content)
             .SetAssignee(request.AssigneeId)
             .SetAttributes(attributeUpdateRequests)
@@ -971,34 +1015,63 @@ public class IssuesService(
 
     public async Task<Dictionary<string, string>> UpdateIssuesStatus(UpdateIssuesStatusRequest request, CancellationToken ct)
     {
-        // Check that can move Issues
-        var issueIds = new List<long>();
-        foreach (var issueKey in request.IssueKeys) // TODO - BRD-146 get rid of O(n)
-        {
-            var issueToMoveId = await GetIssueIdIfAccessible(
-                request.AuthData,
-                new IssueKey(issueKey),
-                x => x.CanUpdateIssue,
-                ct);
-            
-            issueIds.Add(issueToMoveId);
-        }
-        
-        // Check that can move to specified status
+        var issueIds = await GetIssueIdsToMove(request.AuthData, request.IssueKeys, ct);
+
         var canMove = await accessService.CanMoveToStatus(
             request.AuthData,
             request.StatusId,
             ct);
-        
+
         if (!canMove)
             throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "Status", request.StatusId));
-        
+
+        return await MoveToStatus(issueIds, request.StatusId, request.AuthData, request.Comment, ct);
+    }
+
+    public async Task<Dictionary<string, string>> MoveToBacklog(MoveIssuesToBacklogRequest request, CancellationToken ct)
+    {
+        var issueIds = await GetIssueIdsToMove(request.AuthData, request.IssueKeys, ct);
+        var statusId = await GetBacklogStatusId(request.AuthData, request.SpaceKey, ct);
+
+        return await MoveToStatus(issueIds, statusId, request.AuthData, request.Comment, ct);
+    }
+
+    /// <summary>
+    /// The ids of the issues, each of which the user can update.
+    /// </summary>
+    private async Task<long[]> GetIssueIdsToMove(OrganizationAuthData authData, string[] issueKeys, CancellationToken ct)
+    {
+        var issueIds = new List<long>();
+        foreach (var issueKey in issueKeys) // TODO - BRD-146 get rid of O(n)
+        {
+            var issueToMoveId = await GetIssueIdIfAccessible(
+                authData,
+                new IssueKey(issueKey),
+                x => x.CanUpdateIssue,
+                ct);
+
+            issueIds.Add(issueToMoveId);
+        }
+
+        return issueIds.ToArray();
+    }
+
+    /// <summary>
+    /// Moves the issues to a status the caller has already checked access to.
+    /// </summary>
+    private async Task<Dictionary<string, string>> MoveToStatus(
+        long[] issueIds,
+        long statusId,
+        OrganizationAuthData authData,
+        string? comment,
+        CancellationToken ct)
+    {
         await using var transaction = await context.Database.BeginTransactionAsync(ct);
         var result = await issuesService.UpdateIssuesStatus(
-            issueIds.ToArray(),
-            request.StatusId,
-            request.AuthData.UserId,
-            request.Comment,
+            issueIds,
+            statusId,
+            authData.UserId,
+            comment,
             ct);
         await transaction.CommitAsync(ct);
 
@@ -2022,10 +2095,12 @@ public record DeleteIssueRequest
     public required IssueKey IssueKey { get; set; }
 }
 
-public record CreateIssueRequest
+/// <summary>
+/// The fields of a new issue, wherever it's created: in a picked status or in a space's backlog.
+/// </summary>
+public abstract record IssueCreateFields
 {
     public OrganizationAuthData AuthData { get; set; } = new();
-    public required long StatusId { get; set; }
     public required Guid AssigneeId { get; set; }
 
     /// <summary>
@@ -2043,6 +2118,22 @@ public record CreateIssueRequest
     [JsonModelBinder]
     public AttributeValue[] AttributeValues { get; set; } = [];
     public IFormFile[] Files { get; set; } = [];
+}
+
+public record CreateIssueRequest : IssueCreateFields
+{
+    public required long StatusId { get; set; }
+}
+
+/// <summary>
+/// A new issue in a space's backlog (BRD-395): the backlog has a single status, so none is picked.
+/// </summary>
+public record CreateBacklogIssueRequest : IssueCreateFields
+{
+    /// <summary>
+    /// The space whose backlog gets the issue - taken from the route.
+    /// </summary>
+    public string SpaceKey { get; set; } = string.Empty;
 }
 
 
@@ -2427,6 +2518,21 @@ public record UpdateIssuesStatusRequest
     public OrganizationAuthData AuthData { get; set; }
     public required string[] IssueKeys { get; set; } = [];
     public required long StatusId { get; set; }
+    public string? Comment { get; set; }
+}
+
+/// <summary>
+/// Moves issues to a space's backlog (BRD-395): the backlog has a single status, so none is picked.
+/// </summary>
+public record MoveIssuesToBacklogRequest
+{
+    public OrganizationAuthData AuthData { get; set; }
+
+    /// <summary>
+    /// The space whose backlog gets the issues - taken from the route.
+    /// </summary>
+    public string SpaceKey { get; set; } = string.Empty;
+    public required string[] IssueKeys { get; set; } = [];
     public string? Comment { get; set; }
 }
 

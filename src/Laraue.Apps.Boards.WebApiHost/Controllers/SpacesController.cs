@@ -13,7 +13,8 @@ namespace Laraue.Apps.Boards.WebApiHost.Controllers;
 public class SpacesController(
     ISpacesService spacesService,
     IEpicsService epicsService,
-    IAttributeSettingsService attributeSettingsService)
+    IAttributeSettingsService attributeSettingsService,
+    IIssuesService issuesService)
     : ControllerBase
 {
     [HttpPost]
@@ -99,6 +100,39 @@ public class SpacesController(
             cancellationToken);
     
     [Authorize(AuthenticationSchemes = AuthSchemas.Organization)]
+    /// <summary>
+    /// Creates an issue in the space's backlog, which has a single status that isn't picked (BRD-395).
+    /// </summary>
+    [HttpPost("{key}/backlog/issues")]
+    [Consumes("multipart/form-data")]
+    public Task<string> CreateBacklogIssue(
+        string key,
+        [FromForm] CreateBacklogIssueRequest request,
+        CancellationToken cancellationToken = default) =>
+        issuesService.CreateInBacklog(
+            request with
+            {
+                SpaceKey = key,
+                AuthData = HttpContext.User.GetOrganizationAuthData(),
+            },
+            cancellationToken);
+
+    /// <summary>
+    /// Moves issues to the space's backlog, which has a single status that isn't picked (BRD-395).
+    /// </summary>
+    [HttpPost("{key}/backlog/move")]
+    public Task<Dictionary<string, string>> MoveToBacklog(
+        string key,
+        [FromBody] MoveIssuesToBacklogRequest request,
+        CancellationToken cancellationToken = default) =>
+        issuesService.MoveToBacklog(
+            request with
+            {
+                SpaceKey = key,
+                AuthData = HttpContext.User.GetOrganizationAuthData(),
+            },
+            cancellationToken);
+
     [HttpGet("{key}/members")]
     public Task<SpaceMember[]> GetSpaceMembers(
         string key,

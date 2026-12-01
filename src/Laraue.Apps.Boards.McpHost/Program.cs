@@ -4,6 +4,7 @@ using Laraue.Apps.Boards.McpHost.Services;
 using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.Services.Auth;
 using Laraue.Apps.Boards.Services.History;
+using Laraue.Apps.Boards.Services.Backlog;
 using Laraue.Apps.Boards.Services.Links;
 using Laraue.Apps.Boards.Services.Sources;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -64,6 +65,7 @@ public sealed class Program
         builder.Services.AddScoped<IOrganizationHistoryReader, OrganizationHistoryReader>();
         builder.Services.AddScoped<IIssueLinksReader, IssueLinksReader>();
         builder.Services.AddScoped<IIssueSourceReader, IssueSourceReader>();
+        builder.Services.AddScoped<IBacklogStatusReader, BacklogStatusReader>();
 
         builder.Services.AddControllers();
         builder.AddValidatedOptions<ServerCardOptions>("ServerCard");
