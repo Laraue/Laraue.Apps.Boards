@@ -1,6 +1,7 @@
 ﻿using Laraue.Apps.Boards.DataAccess;
 using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Apps.Boards.Services;
+using Laraue.Apps.Boards.Services.Backlog;
 using Laraue.Apps.Boards.TelegramServices;
 using Laraue.Apps.Boards.TelegramServices.Services.GroupChats;
 using Laraue.Apps.Boards.TelegramServices.Services.Messages;
@@ -74,6 +75,7 @@ public static class WebApplicationBuilderExtensions
                 .AddSingleton<IChatSettingsDocs, ChatSettingsDocs>()
                 .AddScoped<IBotTipsService, BotTipsService>()
                 .AddScoped<IDestinationOptionsReader, DestinationOptionsReader>()
+                .AddScoped<IBacklogStatusReader, BacklogStatusReader>()
                 .AddScoped<ISaveDestinationPicker, SaveDestinationPicker>()
                 .AddSingleton<IIssueLinkParser, IssueLinkParser>()
                 .AddSingleton<IEphemeralReplySender, EphemeralReplySender>();

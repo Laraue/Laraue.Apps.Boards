@@ -615,7 +615,7 @@ Lets a program (e.g. Claude via a remote MCP connector) act as an organization m
   (`McpToolErrorTests`, `McpMetricsTests`).
 
 **Tools**: `list_issues`, `get_issue`, `list_issue_comments`, `get_issue_history`, `edit_issue_status`, `create_issue`,
-`edit_issue`, `delete_issue`, `create_comment`, `edit_comment`, `delete_comment`, `create_issue_link`,
+`create_backlog_issue`, `move_to_backlog`, `edit_issue`, `delete_issue`, `create_comment`, `edit_comment`, `delete_comment`, `create_issue_link`,
 `delete_issue_link`, `get_attachment`; discovery: `get_me`, `get_space`, `list_spaces`, `list_epics`, `list_statuses`,
 `list_attributes`, `list_members`; agent runs: `create_agent_run`, `list_agent_runs`, `claim_agent_run`,
 `start_agent_run`, `finish_agent_run`, `cancel_agent_run`. Reads need `CanRead` (except `get_attachment`); mutations use REST's checks
@@ -629,6 +629,12 @@ editing/deleting a comment). Guardrails:
 - **No attachment tool**: attach via `create_issue`/`edit_issue`/`create_comment`/`edit_comment`'s `files`, remove via
   `edit_issue`/`edit_comment`'s `removeAttachmentIds`.
 - **No `spaceKey` on `create_issue`**: permission comes from `statusId`'s epic (`GetAccessLevelsByEpicId`).
+- **The backlog has no status in MCP** (BRD-395): its single status is technical and never picked by id.
+  `create_backlog_issue`/`move_to_backlog` take a `spaceKey` and resolve it (`IBacklogStatusReader`, shared with
+  `POST /api/spaces/{key}/backlog/issues` and `/backlog/move`); `create_issue`/`edit_issue_status` report a backlog
+  status as not found, like any status `list_statuses` doesn't list; `list_statuses` leaves the backlog epic out; `get_issue`/`list_issues` return
+  a null `status` (and `get_issue` a null `statusId`) for a backlog issue, and `list_issues`' `statusId` filter doesn't
+  match one - `epicId` finds them. A deliberate breaking change. The web API still accepts the backlog's status id.
 - **Ids, not names**, for whatever can't be typed unambiguously: `statusId`, attribute and list-value ids from
   `list_attributes`, `assigneeId` and the assignee filter. `list_statuses`/`list_attributes`/`list_members` exist to
   discover them.

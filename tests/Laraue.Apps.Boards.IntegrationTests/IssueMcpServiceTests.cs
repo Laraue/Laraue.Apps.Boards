@@ -9,6 +9,7 @@ using Laraue.Apps.Boards.McpHost.Services;
 using Laraue.Apps.Boards.McpHost.Tools;
 using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.Services.Attributes;
+using Laraue.Apps.Boards.Services.Backlog;
 using Laraue.Apps.Boards.Services.Members;
 using Laraue.Apps.Boards.Services.History;
 using Laraue.Apps.Boards.Services.Links;
@@ -61,7 +62,8 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
             testScope.Services.GetRequiredService<ICoreIssueLinksService>(),
             new MemberProfileReader(testScope.Database),
             AgentRunMcpServiceTests.CreateAgentRunMcpService(testScope.Services),
-            testScope.Services.GetRequiredService<IAttributeSettingsReader>());
+            testScope.Services.GetRequiredService<IAttributeSettingsReader>(),
+            new BacklogStatusReader(testScope.Database));
     }
 
     internal static OrganizationAuthData AuthDataFor(long organizationId, Guid userId, Guid? apiKeyId = null)
@@ -109,7 +111,9 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         var issue = Assert.Single(ownerIssues.Issues);
         Assert.Equal(issueData.Key, issue.Key);
         Assert.Equal("Title", issue.Title);
-        Assert.Equal(expectedStatus.Name, issue.Status);
+        // The issue is in the backlog, whose status isn't shown (BRD-395).
+        Assert.Null(issue.Status);
+        Assert.Equal((int)expectedStatus.Category, issue.StatusCategoryId);
         Assert.Equal(ownerDisplayName, issue.Assignee);
         Assert.False(ownerIssues.HasNextPage);
         Assert.Empty(memberIssues.Issues);
@@ -172,13 +176,34 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddSpace(ownerId, s => s
+                .AddEpic(ownerId, e => e
+                    .AddStatus(b => b.WithName("In Progress"))
+                    .AddIssue(ownerId, 1))));
+        var issueKey = organization.GetIssueData(1, 1, 1, 0).Key;
+
+        var issue = await CreateIssueMcpService(testScope).GetIssue(
+            AuthDataFor(organization.Id, ownerId), issueKey, CancellationToken.None);
+
+        Assert.Equal(organization.GetStatus(1, 1, 1).Id, issue.StatusId);
+        Assert.Equal("In Progress", issue.Status);
+        Assert.Equal(organization.GetEpic(1, 1).Id, issue.EpicId);
+    }
+
+    [Fact]
+    public async Task GetIssue_ShouldReturnNoStatus_WhenIssueIsInBacklog()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
             .AddIssueToDefaultStatus(ownerId, issue => issue.WithContent("Fix the thing")));
         var issueKey = organization.GetIssueData(0, 0, 0, 0).Key;
 
         var issue = await CreateIssueMcpService(testScope).GetIssue(
             AuthDataFor(organization.Id, ownerId), issueKey, CancellationToken.None);
 
-        Assert.Equal(organization.GetStatus(0, 0, 0).Id, issue.StatusId);
+        Assert.Null(issue.Status);
+        Assert.Null(issue.StatusId);
         Assert.Equal(organization.GetEpic(0, 0).Id, issue.EpicId);
     }
 
@@ -448,7 +473,9 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
 
         Assert.Equal(issueData.Key, detail.Key);
         Assert.Equal("Fix the thing", detail.Content);
-        Assert.Equal(expectedStatus.Name, detail.Status);
+        // The issue is in the backlog, whose status isn't shown (BRD-395).
+        Assert.Null(detail.Status);
+        Assert.Equal((int)expectedStatus.Category, detail.StatusCategoryId);
         Assert.Equal(ownerDisplayName, detail.Assignee);
         Assert.Equal(issueData.Issue.CreatedAt, detail.CreatedAt, new TimeSpan(10));
         Assert.Equal(issueData.Issue.UpdatedAt, detail.UpdatedAt, new TimeSpan(10));
@@ -776,9 +803,12 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => org
-            .AddIssueToDefaultStatus(ownerId, issue => issue.WithContent("Fix the thing")));
+            .AddSpace(ownerId, s => s
+                .AddEpic(ownerId, e => e
+                    .AddStatus(b => b.WithName("In Progress"))
+                    .AddIssue(ownerId, 1))));
 
-        var issueData = organization.GetIssueData(0, 0, 0, 0);
+        var issueData = organization.GetIssueData(1, 1, 1, 0);
         var currentStatusId = issueData.Issue.StatusId;
 
         await CreateIssueMcpService(testScope).EditIssueStatus(
@@ -835,8 +865,8 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         var mcpService = CreateIssueMcpService(testScope);
         var authData = AuthDataFor(organization.Id, ownerId);
 
-        var issueKey = await mcpService.CreateIssue(
-            authData, "# First line\nbody", "Custom", organization.GetStatus(0, 0, 0).Id, null, null, null, CancellationToken.None);
+        var issueKey = await mcpService.CreateBacklogIssue(
+            authData, "# First line\nbody", "Custom", organization.GetSpace(0).Key, null, null, null, CancellationToken.None);
 
         var issue = await mcpService.GetIssue(authData, issueKey, CancellationToken.None);
         Assert.Equal("Custom", issue.Title);
@@ -870,8 +900,8 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId);
 
-        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateIssue(
-            AuthDataFor(organization.Id, ownerId), "Content", title, organization.GetStatus(0, 0, 0).Id, null, null, null, CancellationToken.None));
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
+            AuthDataFor(organization.Id, ownerId), "Content", title, organization.GetSpace(0).Key, null, null, null, CancellationToken.None));
     }
 
     [Fact]
@@ -1203,8 +1233,8 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         var result = await CreateIssueMcpService(testScope)
             .ListStatuses(AuthDataFor(organization.Id, ownerId), space.Key, CancellationToken.None);
 
-        // Implicit "Backlog" epic + the two explicit ones.
-        Assert.Equal(3, result.Count);
+        // The two explicit epics - the implicit "Backlog" has no statuses to pick (BRD-395).
+        Assert.Equal(2, result.Count);
         var epicA = Assert.Single(result, x => x.EpicName == "Epic A");
         Assert.Equal(organization.GetEpic(1, 1).Id, epicA.EpicId);
         var epicAStatus = Assert.Single(epicA.Statuses, x => x.Name == "In Progress");
@@ -1467,16 +1497,16 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
             .AddListAttribute("Priority", ["Low", "High"]));
 
         var space = organization.GetSpace(0);
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
         var summaryAttribute = organization.GetAttribute(0);
         var priorityAttribute = organization.GetAttribute(1);
         var highValue = priorityAttribute.AttributeListValues!.Single(x => x.Value == "High");
 
-        var issueKey = await CreateIssueMcpService(testScope).CreateIssue(
+        var issueKey = await CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             new Dictionary<long, string>
             {
@@ -1508,14 +1538,14 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
             .AddListAttribute("Priority", ["Low", "High"]));
 
         var space = organization.GetSpace(0);
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
         var priorityAttribute = organization.GetAttribute(0);
 
-        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateIssue(
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             new Dictionary<long, string> { [priorityAttribute.Id] = "999999" }, // no such list value id
             null, CancellationToken.None));
@@ -1531,16 +1561,16 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
             .AddIntegerAttribute("Estimate"));
 
         var space = organization.GetSpace(0);
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
         var priorityAttribute = organization.GetAttribute(0);
         var estimateAttribute = organization.GetAttribute(1);
         const long unknownAttributeId = 999999;
 
-        var exception = await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateIssue(
+        var exception = await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             new Dictionary<long, string>
             {
@@ -1632,13 +1662,13 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
 
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
 
-        await CreateIssueMcpService(testScope).CreateIssue(
+        await CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [new FileAttachment("photo.png", "image/png", SampleImageBase64())], CancellationToken.None);
@@ -1661,14 +1691,14 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
         var svg = Convert.ToBase64String("<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"u8.ToArray());
 
-        var exception = await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateIssue(
+        var exception = await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [new FileAttachment("logo.svg", "image/svg+xml", svg)], CancellationToken.None));
@@ -1682,16 +1712,16 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
 
         // Neither a PDF by content nor text: a renamed binary is rejected whatever it declares.
         var notAPdf = Convert.ToBase64String(new byte[] { 0x4D, 0x5A, 0x90, 0x00, 0x03, 0x00 });
 
-        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateIssue(
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [
@@ -1707,17 +1737,17 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
 
         // Under the document limit, over the image one.
         var largeImage = new byte[AttachmentFileTypes.MaxImageSizeBytes + 1];
         SampleImage.CopyTo(largeImage, 0);
 
-        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateIssue(
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [new FileAttachment("photo.png", "image/png", Convert.ToBase64String(largeImage))], CancellationToken.None));
@@ -1729,16 +1759,16 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
         var mcpService = CreateIssueMcpService(testScope);
         var authData = AuthDataFor(organization.Id, ownerId);
 
         // The declared content type is ignored: the extension and UTF-8 content make it Markdown.
-        var issueKey = await mcpService.CreateIssue(
+        var issueKey = await mcpService.CreateBacklogIssue(
             authData,
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [new FileAttachment("notes.md", "application/octet-stream", Convert.ToBase64String("# Notes\nПривет"u8.ToArray()))],
@@ -1823,14 +1853,14 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
         var mcpService = CreateIssueMcpService(testScope);
         var authData = AuthDataFor(organization.Id, ownerId);
-        var issueKey = await mcpService.CreateIssue(
+        var issueKey = await mcpService.CreateBacklogIssue(
             authData,
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [new FileAttachment("notes.txt", "text/plain", Convert.ToBase64String("notes"u8.ToArray()))],
@@ -1851,14 +1881,14 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
         var mcpService = CreateIssueMcpService(testScope);
         var authData = AuthDataFor(organization.Id, ownerId);
-        var issueKey = await mcpService.CreateIssue(
+        var issueKey = await mcpService.CreateBacklogIssue(
             authData,
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [new FileAttachment("spec.pdf", "application/pdf", Convert.ToBase64String("%PDF-1.7\n"u8.ToArray()))],
@@ -1879,13 +1909,13 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
 
-        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateIssue(
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [new FileAttachment("photo.png", "image/png", "not-valid-base64!!")], CancellationToken.None));
@@ -1897,15 +1927,15 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
 
         var tooLarge = Convert.ToBase64String(new byte[AttachmentFileTypes.MaxFileSizeBytes + 1]);
 
-        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateIssue(
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
             AuthDataFor(organization.Id, ownerId),
             "New issue content",
             "Title",
-            statusId,
+            spaceKey,
             null,
             null,
             [new FileAttachment("photo.png", "image/png", tooLarge)], CancellationToken.None));
@@ -2102,10 +2132,10 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         var organization = await testScope.InitializeOrganization(ownerId, org => org
             .AddUser(memberId, builder => builder.SetGlobalAccessLevel(x => x.CanRead = true)));
 
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
 
-        await CreateIssueMcpService(testScope).CreateIssue(
-            AuthDataFor(organization.Id, ownerId), "New issue content", "Title", statusId, memberId, null, null, CancellationToken.None);
+        await CreateIssueMcpService(testScope).CreateBacklogIssue(
+            AuthDataFor(organization.Id, ownerId), "New issue content", "Title", spaceKey, memberId, null, null, CancellationToken.None);
 
         var assigneeId = await testScope.Database.Issues
             .Where(x => x.IssueNumber!.Space!.Key == organization.GetSpace(0).Key)
@@ -2120,11 +2150,11 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId);
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
         var outsiderId = await testScope.CreateUser();
 
-        await Assert.ThrowsAsync<NotFoundException>(() => CreateIssueMcpService(testScope).CreateIssue(
-            AuthDataFor(organization.Id, ownerId), "New issue content", "Title", statusId, outsiderId, null, null, CancellationToken.None));
+        await Assert.ThrowsAsync<NotFoundException>(() => CreateIssueMcpService(testScope).CreateBacklogIssue(
+            AuthDataFor(organization.Id, ownerId), "New issue content", "Title", spaceKey, outsiderId, null, null, CancellationToken.None));
     }
 
     [Fact]

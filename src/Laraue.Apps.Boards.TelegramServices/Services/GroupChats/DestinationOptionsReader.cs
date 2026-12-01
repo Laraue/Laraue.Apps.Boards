@@ -2,6 +2,7 @@
 using Laraue.Apps.Boards.DataAccess;
 using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Apps.Boards.Services;
+using Laraue.Apps.Boards.Services.Backlog;
 using LinqToDB.EntityFrameworkCore;
 
 namespace Laraue.Apps.Boards.TelegramServices.Services.GroupChats;
@@ -45,7 +46,11 @@ public interface IDestinationOptionsReader
     Task<bool> CanRead(LinkDestination destination, Guid userId, CancellationToken cancellationToken);
 }
 
-public class DestinationOptionsReader(DatabaseContext context, IAccessService accessService) : IDestinationOptionsReader
+public class DestinationOptionsReader(
+    DatabaseContext context,
+    IAccessService accessService,
+    IBacklogStatusReader backlogStatusReader)
+    : IDestinationOptionsReader
 {
     public async Task<IReadOnlyList<DestinationOption>> GetOptionsBelow(
         LinkDestinationType type,
@@ -105,11 +110,7 @@ public class DestinationOptionsReader(DatabaseContext context, IAccessService ac
         if (!await CanReadEpic(authData, epicId, cancellationToken))
             return null;
 
-        return await context.ActiveStatuses()
-            .Where(x => x.EpicId == epicId && x.Epic!.IsDefault)
-            .OrderBy(x => x.Id)
-            .Select(x => (long?)x.Id)
-            .FirstOrDefaultAsyncEF(cancellationToken);
+        return await backlogStatusReader.GetStatusIdByEpicId(epicId, cancellationToken);
     }
 
     public async Task<bool> CanRead(LinkDestination destination, Guid userId, CancellationToken cancellationToken)
