@@ -59,14 +59,14 @@ public class IssueMcpServiceBacklogTests(WebApiTestHost host) : IClassFixture<We
     }
 
     [Fact]
-    public async Task CreateIssue_ShouldThrowBadRequest_WhenStatusIsBacklog()
+    public async Task CreateIssue_ShouldThrowNotFound_WhenStatusIsBacklog()
     {
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId);
         var backlogStatusId = organization.GetStatus(0, 0, 0).Id;
 
-        var exception = await Assert.ThrowsAsync<BadRequestException>(() => IssueMcpServiceTests
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => IssueMcpServiceTests
             .CreateIssueMcpService(testScope)
             .CreateIssue(
                 IssueMcpServiceTests.AuthDataFor(organization.Id, ownerId),
@@ -78,12 +78,12 @@ public class IssueMcpServiceBacklogTests(WebApiTestHost host) : IClassFixture<We
                 null,
                 CancellationToken.None));
 
-        Assert.Contains("create_backlog_issue", Assert.Single(exception.Errors["statusId"]));
+        Assert.Equal($"Status: {backlogStatusId} is not found", exception.Message);
         Assert.False(await testScope.Database.Issues.AnyAsync());
     }
 
     [Fact]
-    public async Task EditIssueStatus_ShouldThrowBadRequest_WhenStatusIsBacklog()
+    public async Task EditIssueStatus_ShouldThrowNotFound_WhenStatusIsBacklog()
     {
         using var testScope = host.CreateTestScope();
         var ownerId = await testScope.CreateUser();
@@ -95,7 +95,7 @@ public class IssueMcpServiceBacklogTests(WebApiTestHost host) : IClassFixture<We
         var issueData = organization.GetIssueData(1, 1, 1, 0);
         var backlogStatusId = organization.GetStatus(1, 0, 0).Id;
 
-        var exception = await Assert.ThrowsAsync<BadRequestException>(() => IssueMcpServiceTests
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() => IssueMcpServiceTests
             .CreateIssueMcpService(testScope)
             .EditIssueStatus(
                 IssueMcpServiceTests.AuthDataFor(organization.Id, ownerId),
@@ -104,7 +104,7 @@ public class IssueMcpServiceBacklogTests(WebApiTestHost host) : IClassFixture<We
                 comment: null,
                 CancellationToken.None));
 
-        Assert.Contains("move_to_backlog", Assert.Single(exception.Errors["statusId"]));
+        Assert.Equal($"Status: {backlogStatusId} is not found", exception.Message);
     }
 
     [Fact]

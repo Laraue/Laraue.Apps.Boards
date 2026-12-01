@@ -631,8 +631,8 @@ editing/deleting a comment). Guardrails:
 - **No `spaceKey` on `create_issue`**: permission comes from `statusId`'s epic (`GetAccessLevelsByEpicId`).
 - **The backlog has no status in MCP** (BRD-395): its single status is technical and never picked by id.
   `create_backlog_issue`/`move_to_backlog` take a `spaceKey` and resolve it (`IBacklogStatusReader`, shared with
-  `POST /api/spaces/{key}/backlog/issues` and `/backlog/move`); `create_issue`/`edit_issue_status` reject a backlog
-  status with a BadRequest naming them; `list_statuses` leaves the backlog epic out; `get_issue`/`list_issues` return
+  `POST /api/spaces/{key}/backlog/issues` and `/backlog/move`); `create_issue`/`edit_issue_status` report a backlog
+  status as not found, like any status `list_statuses` doesn't list; `list_statuses` leaves the backlog epic out; `get_issue`/`list_issues` return
   a null `status` (and `get_issue` a null `statusId`) for a backlog issue, and `list_issues`' `statusId` filter doesn't
   match one - `epicId` finds them. A deliberate breaking change. The web API still accepts the backlog's status id.
 - **Ids, not names**, for whatever can't be typed unambiguously: `statusId`, attribute and list-value ids from

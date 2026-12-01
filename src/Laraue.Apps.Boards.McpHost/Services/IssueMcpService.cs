@@ -96,7 +96,7 @@ public interface IIssueMcpService
     /// (via <see cref="IAccessService.CanMoveToStatus"/>), not necessarily one in the issue's
     /// current epic; moving to a different epic's status is the REST API's own behavior too,
     /// nothing MCP-specific. Call <see cref="ListStatuses"/> first to find a valid id. A backlog's status
-    /// is rejected (BRD-395): <see cref="MoveToBacklog"/> moves an issue there.
+    /// is reported as not found (BRD-395): <see cref="MoveToBacklog"/> moves an issue there.
     /// <paramref name="comment"/>, when given, is posted as a new comment on the issue in the same
     /// call - omit it to just move the status with no comment.
     /// </summary>
@@ -130,7 +130,7 @@ public interface IIssueMcpService
     /// attribute) - omit or pass null/empty to leave every attribute unset. <paramref name="files"/>
     /// are attached in addition to any already on the issue (there are none yet, for a new issue).
     /// <paramref name="title"/> is required (max 256 characters) - only Telegram derives a title from the content.
-    /// A backlog's status is rejected (BRD-395): <see cref="CreateBacklogIssue"/> creates an issue there.
+    /// A backlog's status is reported as not found (BRD-395): <see cref="CreateBacklogIssue"/> creates an issue there.
     /// Returns the new issue's key.
     /// </summary>
     Task<string> CreateIssue(
@@ -990,16 +990,11 @@ public class IssueMcpService(
     {
         var issueId = await GetIssueIdToUpdate(authData, issueKey, cancellationToken);
 
-        var canMove = await accessService.CanMoveToStatus(authData, statusId, cancellationToken);
+        // A backlog's status isn't picked by id (BRD-395): it's reported as not found, as list_statuses doesn't list it.
+        var canMove = await accessService.CanMoveToStatus(authData, statusId, cancellationToken)
+            && !await context.ActiveStatuses().AnyAsyncEF(s => s.Id == statusId && s.Epic!.IsDefault, cancellationToken);
         if (!canMove)
             throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "Status", statusId));
-
-        var isBacklog = await context.ActiveStatuses()
-            .Where(s => s.Id == statusId)
-            .Select(s => s.Epic!.IsDefault)
-            .FirstAsyncEF(cancellationToken);
-        if (isBacklog)
-            throw new BadRequestException(nameof(statusId), string.Format(ErrorMessages.BacklogStatusNotAccepted, statusId));
 
         await MoveToStatus(authData, issueId, statusId, comment, cancellationToken);
     }
@@ -1086,17 +1081,16 @@ public class IssueMcpService(
 
         // Same shape as the REST API's own IssuesService.Create - permission is derived entirely
         // from statusId's own epic, no separate space parameter to cross-validate against.
+        // A backlog's status isn't picked by id (BRD-395): it's reported as not found, as list_statuses doesn't list it.
         var validationData = await context.ActiveStatuses()
             .Where(s => s.Id == statusId)
-            .Select(x => new { x.EpicId, x.Epic!.IsDefault })
+            .Where(s => !s.Epic!.IsDefault)
+            .Select(x => new { x.EpicId })
             .FirstOrThrowNotFoundEFAsync(string.Format(ErrorMessages.EntityNotFound, "Status", statusId), cancellationToken);
 
         await accessService.GetAccessLevelsByEpicId(authData, validationData.EpicId, includeDeleted: false, cancellationToken)
             .OrThrowNotFound(string.Format(ErrorMessages.EntityNotFound, "Status", statusId))
             .EnsureOrThrowNotFound(a => a.CanCreateIssue, string.Format(ErrorMessages.EntityActionForbidden, "Status", statusId, "issue creation"));
-
-        if (validationData.IsDefault)
-            throw new BadRequestException(nameof(statusId), string.Format(ErrorMessages.BacklogStatusNotAccepted, statusId));
 
         return await CreateInStatus(authData, content, title, statusId, assigneeId, attributes, files, cancellationToken);
     }
