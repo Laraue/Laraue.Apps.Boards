@@ -21,11 +21,11 @@ namespace Laraue.Apps.Boards.McpHost.Tools;
 public class IssueTools(IIssueMcpService issueMcpService, IHttpContextAccessor httpContextAccessor)
 {
     [McpServerTool(Title = "List issues", ReadOnly = true, OpenWorld = false)]
-    [Description("Lists issues in the caller's organization, optionally filtered by space, epic id, status id, status category id or assignee id, optionally leaving out blocked issues. Returns up to 50 per page, most recently updated first - check hasNextPage for more. Each issue has a title, and its canEdit/canDelete reflect the caller's actual permissions on it, statusCategory/statusCategoryId tell what its status means (Created, InProgress, Review or Completed), and url is its page in the web app.")]
+    [Description("Lists issues in the caller's organization, optionally filtered by space, epic id, status id, status category id or assignee id, optionally leaving out blocked issues. Returns up to 50 per page, most recently updated first - check hasNextPage for more. Each issue has a title, a status name (null for an issue in its space's backlog, which has no status), and its canEdit/canDelete reflect the caller's actual permissions on it, statusCategory/statusCategoryId tell what its status means (Created, InProgress, Review or Completed), and url is its page in the web app.")]
     public Task<IssueListPage> ListIssues(
         [Description("Only issues in this space (e.g. 'BRD'), from list_spaces. Omit to search every space.")] string? spaceKey = null,
         [Description("Only issues in this epic id, from list_epics. Omit to include every epic.")] long? epicId = null,
-        [Description("Only issues with this exact status id, from list_statuses. Omit to include every status.")] long? statusId = null,
+        [Description("Only issues with this exact status id, from list_statuses. Omit to include every status. Backlog issues have no status: find them by the backlog's epicId (list_epics' isDefault epic).")] long? statusId = null,
         [Description("Only issues whose status has this category id, from list_statuses' categoryId: 0 = Created (not started), 1 = InProgress, 2 = Completed (finished), 3 = Review (done, waiting to be checked). Works across epics whatever their statuses are named. Omit to include every category.")] int? statusCategoryId = null,
         [Description("Only issues assigned to this user id, from list_members. Omit to include every assignee.")] Guid? assigneeId = null,
         [Description("Pass true to leave out blocked issues, e.g. to find work ready to start. An issue is blocked while an issue that blocks it (see get_issue's links) is in Created, InProgress or Review - only Completed releases it. Blockers you can't read don't count. Omit to include blocked issues.")] bool excludeBlocked = false,
@@ -37,7 +37,7 @@ public class IssueTools(IIssueMcpService issueMcpService, IHttpContextAccessor h
     }
 
     [McpServerTool(Title = "Get issue", ReadOnly = true, OpenWorld = false)]
-    [Description("Gets one issue's title, full content and attachments by its key (e.g. 'BRD-42'). Includes statusId and epicId (match them with list_statuses, e.g. to find the epic's InProgress status), statusCategory/statusCategoryId (what its status means - Created, InProgress, Review or Completed), canEdit/canDelete, commentCount (read the comments themselves with list_issue_comments), each attachment's id (for get_attachment and edit_issue's removeAttachmentIds parameter), links - the issues it's linked to (only ones you can read), each with its relation read from this issue's side (Blocks, BlockedBy, RelatesTo, Duplicates, DuplicatedBy; e.g. relation BlockedBy with key BRD-3 means this issue waits for BRD-3), key, title and status category - url - the issue's page in the web app, to give the user as a link, and latestAgentRun - the issue's most recent agent run (null if it was never handed to the agent), whose state says whether an agent is on it, and source - the Telegram message the issue was created from (chat, sender, sentAt and messageUrl, a t.me link when Telegram has one; null if it wasn't created from Telegram).")]
+    [Description("Gets one issue's title, full content and attachments by its key (e.g. 'BRD-42'). Includes statusId and epicId (match them with list_statuses, e.g. to find the epic's InProgress status; status and statusId are null for an issue in its space's backlog, which has no status), statusCategory/statusCategoryId (what its status means - Created, InProgress, Review or Completed), canEdit/canDelete, commentCount (read the comments themselves with list_issue_comments), each attachment's id (for get_attachment and edit_issue's removeAttachmentIds parameter), links - the issues it's linked to (only ones you can read), each with its relation read from this issue's side (Blocks, BlockedBy, RelatesTo, Duplicates, DuplicatedBy; e.g. relation BlockedBy with key BRD-3 means this issue waits for BRD-3), key, title and status category - url - the issue's page in the web app, to give the user as a link, and latestAgentRun - the issue's most recent agent run (null if it was never handed to the agent), whose state says whether an agent is on it, and source - the Telegram message the issue was created from (chat, sender, sentAt and messageUrl, a t.me link when Telegram has one; null if it wasn't created from Telegram).")]
     public Task<IssueDetail> GetIssue(
         [Description("The issue's key, e.g. 'BRD-42'.")] string issueKey,
         CancellationToken cancellationToken)
@@ -89,7 +89,7 @@ public class IssueTools(IIssueMcpService issueMcpService, IHttpContextAccessor h
     }
 
     [McpServerTool(Title = "Edit issue status", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Moves an issue to a different status by id, optionally posting a comment in the same call. Requires canEdit (see get_issue/list_issues).")]
+    [Description("Moves an issue to a different status by id, optionally posting a comment in the same call. Requires canEdit (see get_issue/list_issues). To move an issue to a space's backlog, use move_to_backlog.")]
     public Task EditIssueStatus(
         [Description("The issue's key, e.g. 'BRD-42'.")] string issueKey,
         [Description("The target status's id, from list_statuses. Can belong to a different epic than the issue's current one.")] long statusId,
@@ -104,8 +104,24 @@ public class IssueTools(IIssueMcpService issueMcpService, IHttpContextAccessor h
             cancellationToken);
     }
 
+    [McpServerTool(Title = "Move to backlog", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Moves an issue to a space's backlog - where work waits before it goes onto a board - optionally posting a comment in the same call. The backlog has no statuses to pick. Requires canEdit on the issue (see get_issue/list_issues) and canCreateIssue on the space (see list_spaces).")]
+    public Task MoveToBacklog(
+        [Description("The issue's key, e.g. 'BRD-42'.")] string issueKey,
+        [Description("The space whose backlog gets the issue, e.g. 'BRD', from list_spaces. Can differ from the issue's current space.")] string spaceKey,
+        [Description("A comment to post on the issue as part of this move, e.g. explaining why, max 32768 characters. Omit to move with no comment.")] [MaxLength(Constraints.MaxCommentLength)] string? comment = null,
+        CancellationToken cancellationToken = default)
+    {
+        return issueMcpService.MoveToBacklog(
+            GetAuthData(),
+            issueKey,
+            spaceKey,
+            comment,
+            cancellationToken);
+    }
+
     [McpServerTool(Title = "Create issue", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Creates a new issue in the space the given status belongs to, and returns its key. Requires canCreateIssue on that space (see list_spaces).")]
+    [Description("Creates a new issue in the space the given status belongs to, and returns its key. Requires canCreateIssue on that space (see list_spaces). To create an issue in a space's backlog, use create_backlog_issue.")]
     public Task<string> CreateIssue(
         [Description("The issue's text content, max 32768 characters.")] [MaxLength(Constraints.MaxContentLength)] string content,
         [Description("The issue's title: a short one-line summary, max 256 characters. Required.")] [MaxLength(Constraints.MaxTitleLength)] string title,
@@ -116,6 +132,20 @@ public class IssueTools(IIssueMcpService issueMcpService, IHttpContextAccessor h
         CancellationToken cancellationToken = default)
     {
         return issueMcpService.CreateIssue(GetAuthData(), content, title, statusId, assigneeId, attributes, files, cancellationToken);
+    }
+
+    [McpServerTool(Title = "Create backlog issue", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
+    [Description("Creates a new issue in a space's backlog - where work waits before it goes onto a board - and returns its key. The backlog has no statuses to pick. Requires canCreateIssue on that space (see list_spaces).")]
+    public Task<string> CreateBacklogIssue(
+        [Description("The issue's text content, max 32768 characters.")] [MaxLength(Constraints.MaxContentLength)] string content,
+        [Description("The issue's title: a short one-line summary, max 256 characters. Required.")] [MaxLength(Constraints.MaxTitleLength)] string title,
+        [Description("The space whose backlog gets the issue, e.g. 'BRD', from list_spaces.")] string spaceKey,
+        [Description("User id to assign the issue to, from list_members. Must belong to the caller's organization. Omit to assign yourself.")] Guid? assigneeId = null,
+        [Description("Attribute id -> plain-text value, same format as create_issue. Omit to leave every attribute unset.")] IReadOnlyDictionary<long, string>? attributes = null,
+        [Description("Files to attach, base64-encoded - same format as create_issue.")] IReadOnlyList<FileAttachment>? files = null,
+        CancellationToken cancellationToken = default)
+    {
+        return issueMcpService.CreateBacklogIssue(GetAuthData(), content, title, spaceKey, assigneeId, attributes, files, cancellationToken);
     }
 
     [McpServerTool(Title = "Edit issue", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
@@ -177,7 +207,7 @@ public class IssueTools(IIssueMcpService issueMcpService, IHttpContextAccessor h
     }
 
     [McpServerTool(Title = "List statuses", ReadOnly = true, OpenWorld = false)]
-    [Description("Lists the statuses in a space, grouped by epic (with the epic's id, as list_epics returns it) - the ids create_issue/edit_issue_status accept. Each status has a category - Created (not started), InProgress, Review (done, waiting to be checked) or Completed (finished) - telling what it means whatever its name, and its categoryId, what list_issues' statusCategoryId filter takes.")]
+    [Description("Lists the statuses in a space, grouped by epic (with the epic's id, as list_epics returns it) - the ids create_issue/edit_issue_status accept. The space's backlog isn't listed: it has no statuses to pick - use create_backlog_issue/move_to_backlog. Each status has a category - Created (not started), InProgress, Review (done, waiting to be checked) or Completed (finished) - telling what it means whatever its name, and its categoryId, what list_issues' statusCategoryId filter takes.")]
     public Task<IReadOnlyList<EpicStatusSummary>> ListStatuses(
         [Description("The space to list statuses for, e.g. 'BRD', from list_spaces.")] string spaceKey,
         CancellationToken cancellationToken)

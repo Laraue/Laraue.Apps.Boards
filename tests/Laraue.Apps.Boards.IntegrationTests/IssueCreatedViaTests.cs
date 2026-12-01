@@ -50,11 +50,11 @@ public class IssueCreatedViaTests(WebApiTestHost host) : IClassFixture<WebApiTes
         var key = await testScope.Services.GetRequiredService<ICoreApiKeysService>()
             .CreateAsync(organization.Id, userId, "My laptop", CancellationToken.None);
 
-        var issueKey = await IssueMcpServiceTests.CreateIssueMcpService(testScope).CreateIssue(
+        var issueKey = await IssueMcpServiceTests.CreateIssueMcpService(testScope).CreateBacklogIssue(
             IssueMcpServiceTests.AuthDataFor(organization.Id, userId, key.Id),
             "From MCP",
             "Title",
-            status.Id,
+            organization.GetSpace(0).Key,
             null,
             null,
             null,
@@ -86,11 +86,11 @@ public class IssueCreatedViaTests(WebApiTestHost host) : IClassFixture<WebApiTes
         });
         await testScope.Database.SaveChangesAsync();
 
-        var issueKey = await IssueMcpServiceTests.CreateIssueMcpService(testScope).CreateIssue(
+        var issueKey = await IssueMcpServiceTests.CreateIssueMcpService(testScope).CreateBacklogIssue(
             IssueMcpServiceTests.AuthDataFor(organization.Id, userId, key.Id),
             "From the agent",
             "Title",
-            status.Id,
+            organization.GetSpace(0).Key,
             null,
             null,
             null,

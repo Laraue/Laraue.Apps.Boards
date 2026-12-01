@@ -20,9 +20,9 @@ public class StorageReferenceOperationsTests(WebApiTestHost host) : IClassFixtur
     public async Task Sender_ShouldConfirmUpload_WhenIssueWithFileIsCreated()
     {
         using var testScope = host.CreateTestScope();
-        var (mcpService, authData, statusId) = await Setup(testScope);
+        var (mcpService, authData, spaceKey) = await Setup(testScope);
 
-        var issueKey = await mcpService.CreateIssue(authData, "Content", "Title", statusId, null, null, [NotesFile()], CancellationToken.None);
+        var issueKey = await mcpService.CreateBacklogIssue(authData, "Content", "Title", spaceKey, null, null, [NotesFile()], CancellationToken.None);
         await RunSender();
 
         var referenceId = await ReferenceOfOnlyAttachment(testScope, mcpService, authData, issueKey);
@@ -34,8 +34,8 @@ public class StorageReferenceOperationsTests(WebApiTestHost host) : IClassFixtur
     public async Task Sender_ShouldDeleteReference_WhenAttachmentIsRemoved()
     {
         using var testScope = host.CreateTestScope();
-        var (mcpService, authData, statusId) = await Setup(testScope);
-        var issueKey = await mcpService.CreateIssue(authData, "Content", "Title", statusId, null, null, [NotesFile()], CancellationToken.None);
+        var (mcpService, authData, spaceKey) = await Setup(testScope);
+        var issueKey = await mcpService.CreateBacklogIssue(authData, "Content", "Title", spaceKey, null, null, [NotesFile()], CancellationToken.None);
         var detail = await mcpService.GetIssue(authData, issueKey, CancellationToken.None);
         var referenceId = await ReferenceOfOnlyAttachment(testScope, mcpService, authData, issueKey);
 
@@ -49,8 +49,8 @@ public class StorageReferenceOperationsTests(WebApiTestHost host) : IClassFixtur
     public async Task Sender_ShouldDeleteReference_WhenCommentWithFileIsDeleted()
     {
         using var testScope = host.CreateTestScope();
-        var (mcpService, authData, statusId) = await Setup(testScope);
-        var issueKey = await mcpService.CreateIssue(authData, "Content", "Title", statusId, null, null, null, CancellationToken.None);
+        var (mcpService, authData, spaceKey) = await Setup(testScope);
+        var issueKey = await mcpService.CreateBacklogIssue(authData, "Content", "Title", spaceKey, null, null, null, CancellationToken.None);
         var commentId = await mcpService.CreateComment(authData, issueKey, "See the notes", [NotesFile()], CancellationToken.None);
         var referenceId = await testScope.Database.IssueCommentsAttachments
             .Where(x => x.CommentId == commentId)
@@ -110,13 +110,13 @@ public class StorageReferenceOperationsTests(WebApiTestHost host) : IClassFixtur
         await testScope.Database.SaveChangesAsync();
     }
 
-    private static async Task<(IIssueMcpService, Laraue.Apps.Boards.Common.OrganizationAuthData, long)> Setup(WebApiTestHostScope testScope)
+    private static async Task<(IIssueMcpService, Laraue.Apps.Boards.Common.OrganizationAuthData, string)> Setup(WebApiTestHostScope testScope)
     {
         var ownerId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(ownerId, org => { });
-        var statusId = organization.GetStatus(0, 0, 0).Id;
+        var spaceKey = organization.GetSpace(0).Key;
 
-        return (IssueMcpServiceTests.CreateIssueMcpService(testScope), IssueMcpServiceTests.AuthDataFor(organization.Id, ownerId), statusId);
+        return (IssueMcpServiceTests.CreateIssueMcpService(testScope), IssueMcpServiceTests.AuthDataFor(organization.Id, ownerId), spaceKey);
     }
 
     private static async Task<Guid> ReferenceOfOnlyAttachment(

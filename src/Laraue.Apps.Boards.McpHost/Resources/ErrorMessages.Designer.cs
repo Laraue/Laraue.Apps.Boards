@@ -62,6 +62,15 @@ namespace Laraue.Apps.Boards.McpHost.Resources {
         /// <summary>
         ///   Looks up a localized string similar to {0}: {1} is not found.
         /// </summary>
+        internal static string BacklogStatusNotAccepted {
+            get {
+                return ResourceManager.GetString("BacklogStatusNotAccepted", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: {1} is not found.
+        /// </summary>
         internal static string EntityNotFound {
             get {
                 return ResourceManager.GetString("EntityNotFound", resourceCulture);

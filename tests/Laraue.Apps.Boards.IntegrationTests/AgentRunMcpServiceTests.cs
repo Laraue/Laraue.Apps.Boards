@@ -613,7 +613,7 @@ public class AgentRunMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApi
 
         // Status changes stay allowed while the issue is handed off - here, to the default space's backlog.
         await IssueMcpServiceTests.CreateIssueMcpService(testScope)
-            .EditIssueStatus(authData, issueKey, organization.GetStatus(0, 0, 0).Id, comment: null, CancellationToken.None);
+            .MoveToBacklog(authData, issueKey, organization.GetSpace(0).Key, comment: null, CancellationToken.None);
 
         Assert.False(await service.ClaimAgentRun(authData, run.Id, CancellationToken.None));
 

@@ -6,6 +6,7 @@ using Laraue.Apps.Boards.McpHost.Resources;
 using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.Services.Storage;
 using Laraue.Apps.Boards.Services.Attributes;
+using Laraue.Apps.Boards.Services.Backlog;
 using Laraue.Apps.Boards.Services.Members;
 using Laraue.Apps.Boards.Services.AttributeRequests;
 using Laraue.Apps.Boards.Services.History;
@@ -94,7 +95,8 @@ public interface IIssueMcpService
     /// Moves the issue to <paramref name="statusId"/> - any status the caller can move issues to
     /// (via <see cref="IAccessService.CanMoveToStatus"/>), not necessarily one in the issue's
     /// current epic; moving to a different epic's status is the REST API's own behavior too,
-    /// nothing MCP-specific. Call <see cref="ListStatuses"/> first to find a valid id.
+    /// nothing MCP-specific. Call <see cref="ListStatuses"/> first to find a valid id. A backlog's status
+    /// is rejected (BRD-395): <see cref="MoveToBacklog"/> moves an issue there.
     /// <paramref name="comment"/>, when given, is posted as a new comment on the issue in the same
     /// call - omit it to just move the status with no comment.
     /// </summary>
@@ -102,6 +104,17 @@ public interface IIssueMcpService
         OrganizationAuthData authData,
         string issueKey,
         long statusId,
+        string? comment,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Moves the issue to the backlog of <paramref name="spaceKey"/> (BRD-395) - the backlog has a single status,
+    /// never picked by id. Same permissions as <see cref="EditIssueStatus"/>.
+    /// </summary>
+    Task MoveToBacklog(
+        OrganizationAuthData authData,
+        string issueKey,
+        string spaceKey,
         string? comment,
         CancellationToken cancellationToken);
 
@@ -117,6 +130,7 @@ public interface IIssueMcpService
     /// attribute) - omit or pass null/empty to leave every attribute unset. <paramref name="files"/>
     /// are attached in addition to any already on the issue (there are none yet, for a new issue).
     /// <paramref name="title"/> is required (max 256 characters) - only Telegram derives a title from the content.
+    /// A backlog's status is rejected (BRD-395): <see cref="CreateBacklogIssue"/> creates an issue there.
     /// Returns the new issue's key.
     /// </summary>
     Task<string> CreateIssue(
@@ -124,6 +138,20 @@ public interface IIssueMcpService
         string content,
         string title,
         long statusId,
+        Guid? assigneeId,
+        IReadOnlyDictionary<long, string>? attributes,
+        IReadOnlyList<FileAttachment>? files,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Creates an issue in the backlog of <paramref name="spaceKey"/> (BRD-395) - the backlog has a single status,
+    /// never picked by id. Otherwise the same as <see cref="CreateIssue"/>. Returns the new issue's key.
+    /// </summary>
+    Task<string> CreateBacklogIssue(
+        OrganizationAuthData authData,
+        string content,
+        string title,
+        string spaceKey,
         Guid? assigneeId,
         IReadOnlyDictionary<long, string>? attributes,
         IReadOnlyList<FileAttachment>? files,
@@ -204,7 +232,8 @@ public interface IIssueMcpService
 
     /// <summary>
     /// Lists the statuses available in a space, grouped by epic - the ids a caller can pass to
-    /// <see cref="CreateIssue"/>/<see cref="EditIssueStatus"/>.
+    /// <see cref="CreateIssue"/>/<see cref="EditIssueStatus"/>. The backlog isn't listed: its single status is
+    /// technical and never picked by id (BRD-395).
     /// </summary>
     Task<IReadOnlyList<EpicStatusSummary>> ListStatuses(
         OrganizationAuthData authData,
@@ -296,7 +325,7 @@ public sealed record IssueSummary(
     string Key,
     string Url,
     string Title,
-    string Status,
+    string? Status,
     int StatusCategoryId,
     string StatusCategory,
     string Assignee,
@@ -373,8 +402,8 @@ public sealed record IssueDetail(
     string Url,
     string Title,
     string? Content,
-    string Status,
-    long StatusId,
+    string? Status,
+    long? StatusId,
     long EpicId,
     int StatusCategoryId,
     string StatusCategory,
@@ -494,7 +523,8 @@ public class IssueMcpService(
     ICoreIssueLinksService coreIssueLinksService,
     IMemberProfileReader memberProfileReader,
     IAgentRunMcpService agentRunMcpService,
-    IAttributeSettingsReader attributeSettingsReader)
+    IAttributeSettingsReader attributeSettingsReader,
+    IBacklogStatusReader backlogStatusReader)
     : IIssueMcpService
 {
     private const int MaxResults = 50;
@@ -529,8 +559,9 @@ public class IssueMcpService(
             if (epicId is not null)
                 query = query.Where(i => i.Status!.EpicId == epicId);
 
+            // A backlog's status is never picked by id (BRD-395), so it doesn't match - epicId finds backlog issues.
             if (statusId is not null)
-                query = query.Where(i => i.StatusId == statusId);
+                query = query.Where(i => i.StatusId == statusId && !i.Status!.Epic!.IsDefault);
 
             if (statusCategoryId is not null)
                 query = query.Where(i => i.Status!.Category == (StatusCategory)statusCategoryId);
@@ -555,7 +586,7 @@ public class IssueMcpService(
                     SpaceKey = i.IssueNumber!.Space!.Key,
                     i.IssueNumber.Number,
                     i.Title,
-                    Status = i.Status!.Name,
+                    Status = i.Status!.Epic!.IsDefault ? null : i.Status.Name,
                     StatusCategory = i.Status.Category,
                     Assignee = new UserDetails { UserId = i.AssigneeId },
                 })
@@ -631,8 +662,8 @@ public class IssueMcpService(
             {
                 i.Title,
                 i.Content,
-                StatusName = i.Status!.Name,
-                i.StatusId,
+                StatusName = i.Status!.Epic!.IsDefault ? null : i.Status.Name,
+                StatusId = i.Status.Epic.IsDefault ? null : (long?)i.StatusId,
                 i.Status.EpicId,
                 StatusCategory = i.Status.Category,
                 Assignee = new UserDetails { UserId = i.AssigneeId },
@@ -957,6 +988,43 @@ public class IssueMcpService(
         string? comment,
         CancellationToken cancellationToken)
     {
+        var issueId = await GetIssueIdToUpdate(authData, issueKey, cancellationToken);
+
+        var canMove = await accessService.CanMoveToStatus(authData, statusId, cancellationToken);
+        if (!canMove)
+            throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "Status", statusId));
+
+        var isBacklog = await context.ActiveStatuses()
+            .Where(s => s.Id == statusId)
+            .Select(s => s.Epic!.IsDefault)
+            .FirstAsyncEF(cancellationToken);
+        if (isBacklog)
+            throw new BadRequestException(nameof(statusId), string.Format(ErrorMessages.BacklogStatusNotAccepted, statusId));
+
+        await MoveToStatus(authData, issueId, statusId, comment, cancellationToken);
+    }
+
+    public async Task MoveToBacklog(
+        OrganizationAuthData authData,
+        string issueKey,
+        string spaceKey,
+        string? comment,
+        CancellationToken cancellationToken)
+    {
+        var issueId = await GetIssueIdToUpdate(authData, issueKey, cancellationToken);
+        var statusId = await GetBacklogStatusId(authData, spaceKey, cancellationToken);
+
+        await MoveToStatus(authData, issueId, statusId, comment, cancellationToken);
+    }
+
+    /// <summary>
+    /// The id of the issue, when the user can update it.
+    /// </summary>
+    private async Task<long> GetIssueIdToUpdate(
+        OrganizationAuthData authData,
+        string issueKey,
+        CancellationToken cancellationToken)
+    {
         var key = new IssueKey(issueKey);
 
         var issueId = await GetIssueIdByIssueKey(authData.OrganizationId, key, cancellationToken);
@@ -965,10 +1033,35 @@ public class IssueMcpService(
             .OrThrowNotFound(string.Format(ErrorMessages.EntityNotFoundOrNotAccessible, "Issue", key))
             .EnsureOrThrowForbidden(a => a.CanUpdateIssue, string.Format(ErrorMessages.EntityActionForbidden, "Issue", key, "update"));
 
-        var canMove = await accessService.CanMoveToStatus(authData, statusId, cancellationToken);
-        if (!canMove)
-            throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "Status", statusId));
+        return issueId;
+    }
 
+    /// <summary>
+    /// The backlog status of the space, when the user can create issues there - creating and moving issues into a
+    /// status take the same permission (<see cref="IAccessService.CanMoveToStatus"/>).
+    /// </summary>
+    private async Task<long> GetBacklogStatusId(
+        OrganizationAuthData authData,
+        string spaceKey,
+        CancellationToken cancellationToken)
+    {
+        var statusId = await backlogStatusReader.GetStatusIdBySpaceKey(authData.OrganizationId, spaceKey, cancellationToken);
+        if (statusId is null || !await accessService.CanMoveToStatus(authData, statusId.Value, cancellationToken))
+            throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "Space", spaceKey));
+
+        return statusId.Value;
+    }
+
+    /// <summary>
+    /// Moves the issue to a status the caller has already checked access to.
+    /// </summary>
+    private async Task MoveToStatus(
+        OrganizationAuthData authData,
+        long issueId,
+        long statusId,
+        string? comment,
+        CancellationToken cancellationToken)
+    {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await coreIssuesService.UpdateIssuesStatus(
             [issueId],
@@ -995,13 +1088,49 @@ public class IssueMcpService(
         // from statusId's own epic, no separate space parameter to cross-validate against.
         var validationData = await context.ActiveStatuses()
             .Where(s => s.Id == statusId)
-            .Select(x => new { x.EpicId })
+            .Select(x => new { x.EpicId, x.Epic!.IsDefault })
             .FirstOrThrowNotFoundEFAsync(string.Format(ErrorMessages.EntityNotFound, "Status", statusId), cancellationToken);
 
         await accessService.GetAccessLevelsByEpicId(authData, validationData.EpicId, includeDeleted: false, cancellationToken)
             .OrThrowNotFound(string.Format(ErrorMessages.EntityNotFound, "Status", statusId))
             .EnsureOrThrowNotFound(a => a.CanCreateIssue, string.Format(ErrorMessages.EntityActionForbidden, "Status", statusId, "issue creation"));
 
+        if (validationData.IsDefault)
+            throw new BadRequestException(nameof(statusId), string.Format(ErrorMessages.BacklogStatusNotAccepted, statusId));
+
+        return await CreateInStatus(authData, content, title, statusId, assigneeId, attributes, files, cancellationToken);
+    }
+
+    public async Task<string> CreateBacklogIssue(
+        OrganizationAuthData authData,
+        string content,
+        string title,
+        string spaceKey,
+        Guid? assigneeId,
+        IReadOnlyDictionary<long, string>? attributes,
+        IReadOnlyList<FileAttachment>? files,
+        CancellationToken cancellationToken)
+    {
+        EnsureTitleIsFilled(title);
+
+        var statusId = await GetBacklogStatusId(authData, spaceKey, cancellationToken);
+
+        return await CreateInStatus(authData, content, title, statusId, assigneeId, attributes, files, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates the issue in a status the caller has already checked access to.
+    /// </summary>
+    private async Task<string> CreateInStatus(
+        OrganizationAuthData authData,
+        string content,
+        string title,
+        long statusId,
+        Guid? assigneeId,
+        IReadOnlyDictionary<long, string>? attributes,
+        IReadOnlyList<FileAttachment>? files,
+        CancellationToken cancellationToken)
+    {
         if (assigneeId is not null)
             await EnsureUserBelongsToOrganization(authData.OrganizationId, assigneeId.Value, cancellationToken);
 
@@ -1229,6 +1358,7 @@ public class IssueMcpService(
 
         return await context.ActiveEpics()
             .Where(e => e.SpaceId == spaceId)
+            .Where(e => !e.IsDefault)
             .OrderBy(e => e.Id)
             .Select(e => new EpicStatusSummary(
                 e.Id,
