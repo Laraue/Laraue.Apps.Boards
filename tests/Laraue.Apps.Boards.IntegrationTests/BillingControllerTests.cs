@@ -6,6 +6,8 @@ using Laraue.Apps.Boards.WebApiHost.Controllers;
 using Laraue.Apps.Boards.WebApiServices;
 using Laraue.Core.DataAccess.Contracts;
 using Moq;
+using SubscriptionChangeOutcome = Laraue.Apps.Billing.Internal.Contracts.SubscriptionChangeOutcome;
+using SubscriptionChangeRefusal = Laraue.Apps.Billing.Internal.Contracts.SubscriptionChangeRefusal;
 
 namespace Laraue.Apps.Boards.IntegrationTests;
 
@@ -180,6 +182,8 @@ public class BillingControllerTests(WebApiTestHost host) : IClassFixture<WebApiT
         Assert.Equal(25_000, summary.PurchasedTokensExpiringCount);
         Assert.Equal(periodEndsAt, summary.PeriodEndsAt);
         Assert.True(summary.PeriodResets);
+        Assert.False(summary.AutoRenews);
+        Assert.Null(summary.ScheduledChange);
     }
 
     [Fact]
@@ -318,12 +322,16 @@ public class BillingControllerTests(WebApiTestHost host) : IClassFixture<WebApiT
         using var testScope = host.CreateTestScope();
         var userId = await testScope.CreateUser();
         var organization = await testScope.InitializeOrganization(userId);
+        var scheduledChange = new BillingScheduledChange(
+            Guid.NewGuid().ToString(), "team", null, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
 
         host.BillingSubscriptionClientMock
             .Setup(x => x.GetActiveSubscriptionAsync(organization.Id, userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ActiveSubscriptionInfo
             {
-                Code = "team_free",
+                Code = "business",
+                AutoRenews = true,
+                ScheduledChange = scheduledChange,
                 IsPersonal = false,
                 LimitIssuesPerMonth = null,
                 StorageQuotaBytes = 1L << 40,
@@ -345,12 +353,16 @@ public class BillingControllerTests(WebApiTestHost host) : IClassFixture<WebApiT
             .Execute(x => x.GetSummary());
 
         Assert.IsType<TeamBillingSummary>(summary);
-        Assert.Null(summary!.IssuesPerMonth);
+        Assert.True(summary!.AutoRenews);
+        Assert.Equal(scheduledChange, summary.ScheduledChange);
+        Assert.Null(summary.IssuesPerMonth);
         Assert.Equal(0, summary.Tokens.Used);
     }
 
-    [Fact]
-    public async Task GetTransactions_ShouldReturnPagedItems_Always()
+    [Theory]
+    [InlineData(TokenTransactionReason.Spend)]
+    [InlineData(TokenTransactionReason.Revoked)]
+    public async Task GetTransactions_ShouldReturnPagedItems_WithTransactionReason(TokenTransactionReason reason)
     {
         using var testScope = host.CreateTestScope();
         var userId = await testScope.CreateUser();
@@ -372,7 +384,7 @@ public class BillingControllerTests(WebApiTestHost host) : IClassFixture<WebApiT
                         Id = transactionId,
                         OwnerId = userId,
                         Status = TokenTransactionStatus.Confirmed,
-                        Reason = TokenTransactionReason.Spend,
+                        Reason = reason,
                         CreatedAt = createdAt,
                         FinishedAt = createdAt,
                         Delta = -42,
@@ -391,7 +403,7 @@ public class BillingControllerTests(WebApiTestHost host) : IClassFixture<WebApiT
         var item = Assert.Single(page!.Data);
         Assert.Equal(transactionId, item.Id);
         Assert.Equal(TokenTransactionStatus.Confirmed, item.Status);
-        Assert.Equal(TokenTransactionReason.Spend, item.Reason);
+        Assert.Equal(reason, item.Reason);
         Assert.Equal(-42, item.Delta);
         Assert.False(page.HasNextPage);
     }
@@ -461,5 +473,88 @@ public class BillingControllerTests(WebApiTestHost host) : IClassFixture<WebApiT
                 It.IsAny<BillingStorageCheckout?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChangePlan_ShouldUseTheRequestedMode_WhenCallerIsOrganizationOwner(bool preview)
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+        var request = new ChangePlanRequest(Guid.NewGuid(), Guid.NewGuid());
+        var expected = new BillingPlanChange(
+            SubscriptionChangeOutcome.Applied, 499, "USD", null, SubscriptionChangeRefusal.Unspecified, null);
+
+        host.BillingPaymentClientMock
+            .Setup(x => x.ChangePlanAsync(
+                organization.Id, userId, request.TariffId,
+                new BillingStorageCheckout(request.StorageAddonId, 0), preview, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        var controller = _billingController.WithOrganizationAuthorization(organization.Id, userId);
+        var result = preview
+            ? await controller.Execute(x => x.PreviewPlanChange(request))
+            : await controller.Execute(x => x.ChangePlan(request));
+
+        Assert.Equal(expected, result);
+        host.BillingPaymentClientMock.Verify(x => x.ChangePlanAsync(
+            organization.Id, userId, It.IsAny<Guid>(), It.IsAny<BillingStorageCheckout>(),
+            preview, It.IsAny<CancellationToken>()), Times.Once);
+        host.BillingPaymentClientMock.Verify(x => x.ChangePlanAsync(
+            organization.Id, userId, It.IsAny<Guid>(), It.IsAny<BillingStorageCheckout>(),
+            !preview, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("https://customer-portal.example/subscription")]
+    public async Task GetManagementLink_ShouldReturnBillingLink_WhenCallerIsOrganizationOwner(string? url)
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+
+        host.BillingPaymentClientMock
+            .Setup(x => x.GetManagementUrlAsync(organization.Id, userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(url);
+
+        var link = await _billingController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.GetManagementLink());
+
+        Assert.NotNull(link);
+        Assert.Equal(url, link.Url);
+    }
+
+    [Fact]
+    public async Task SubscriptionActions_ShouldBeForbidden_WhenCallerIsNotOrganizationOwner()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var memberId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(memberId, builder => builder.SetGlobalAccessLevel(x => x.CanRead = true)));
+
+        var request = new ChangePlanRequest(Guid.NewGuid(), null);
+        var controller = _billingController.WithOrganizationAuthorization(organization.Id, memberId);
+
+        var preview = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            controller.Execute(x => x.PreviewPlanChange(request)));
+        var change = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            controller.Execute(x => x.ChangePlan(request)));
+        var management = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            controller.Execute(x => x.GetManagementLink()));
+
+        Assert.Equal(HttpStatusCode.Forbidden, preview.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, change.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, management.StatusCode);
+
+        host.BillingPaymentClientMock.Verify(x => x.ChangePlanAsync(
+            organization.Id, memberId, It.IsAny<Guid>(), It.IsAny<BillingStorageCheckout>(),
+            It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        host.BillingPaymentClientMock.Verify(x => x.GetManagementUrlAsync(
+            organization.Id, memberId, It.IsAny<CancellationToken>()), Times.Never);
     }
 }

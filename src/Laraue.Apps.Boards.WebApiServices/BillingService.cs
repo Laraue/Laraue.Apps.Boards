@@ -87,6 +87,10 @@ public abstract record BillingSummary
     /// </summary>
     public required bool PeriodResets { get; init; }
 
+    public bool AutoRenews { get; init; }
+
+    public BillingScheduledChange? ScheduledChange { get; init; }
+
     /// <summary>
     /// When the count of <see cref="IssuesPerMonth"/> starts over: the end of the rolling month of a Free
     /// plan, the start of the next calendar month for a paid one (whose limits are counted per calendar
@@ -139,6 +143,10 @@ public sealed record BillingTransaction
     public required long Delta { get; init; }
     public required string? Error { get; init; }
 }
+
+public sealed record ChangePlanRequest(Guid TariffId, Guid? StorageAddonId);
+
+public sealed record SubscriptionManagementLink(string? Url);
 
 public sealed record CreateCheckoutRequest
 {
@@ -227,6 +235,12 @@ public interface IBillingService
     /// Starts a payment for the caller's organization and returns where to send the customer. Only
     /// the organization's owner pays for it.
     /// </summary>
+    Task<BillingPlanChange> ChangePlan(
+        OrganizationAuthData authData, ChangePlanRequest request, bool preview, CancellationToken cancellationToken);
+
+    Task<SubscriptionManagementLink> GetManagementLink(
+        OrganizationAuthData authData, CancellationToken cancellationToken);
+
     Task<CheckoutDto> CreateCheckout(
         OrganizationAuthData authData,
         CreateCheckoutRequest request,
@@ -243,6 +257,40 @@ public class BillingService(
     IStorageQuotaService storageQuotaService,
     ILogger<BillingService> logger) : IBillingService
 {
+    public async Task<BillingPlanChange> ChangePlan(
+        OrganizationAuthData authData,
+        ChangePlanRequest request,
+        bool preview,
+        CancellationToken cancellationToken)
+    {
+        await EnsureCanPay(authData, cancellationToken);
+        var usedBytes = await storageQuotaService.GetUsageBytes(authData.OrganizationId, cancellationToken);
+        return await paymentClient.ChangePlanAsync(
+            authData.OrganizationId,
+            authData.UserId,
+            request.TariffId,
+            new BillingStorageCheckout(request.StorageAddonId, usedBytes),
+            preview,
+            cancellationToken);
+    }
+
+    public async Task<SubscriptionManagementLink> GetManagementLink(
+        OrganizationAuthData authData, CancellationToken cancellationToken)
+    {
+        await EnsureCanPay(authData, cancellationToken);
+        var url = await paymentClient.GetManagementUrlAsync(
+            authData.OrganizationId, authData.UserId, cancellationToken);
+        return new SubscriptionManagementLink(url);
+    }
+
+    private async Task EnsureCanPay(OrganizationAuthData authData, CancellationToken cancellationToken)
+    {
+        if (!await accessService.IsOrganizationOwner(authData, cancellationToken))
+        {
+            throw new ForbiddenException(ErrorMessages.OnlyOrganizationOwnerCanPay);
+        }
+    }
+
     public async Task<CheckoutDto> CreateCheckout(
         OrganizationAuthData authData,
         CreateCheckoutRequest request,
@@ -391,6 +439,8 @@ public class BillingService(
                 PurchasedTokensExpiringCount = balance.PurchasedTokensExpiringCount,
                 PeriodEndsAt = subscription.PeriodEndsAt,
                 PeriodResets = subscription.PeriodResets,
+                AutoRenews = subscription.AutoRenews,
+                ScheduledChange = subscription.ScheduledChange,
                 IssuesResetAt = issuesResetAt,
                 Storage = storage,
             };
@@ -421,6 +471,8 @@ public class BillingService(
             PurchasedTokensExpiringCount = balance.PurchasedTokensExpiringCount,
             PeriodEndsAt = subscription.PeriodEndsAt,
             PeriodResets = subscription.PeriodResets,
+            AutoRenews = subscription.AutoRenews,
+            ScheduledChange = subscription.ScheduledChange,
             IssuesResetAt = issuesResetAt,
             Storage = storage,
             FreeTeamOrganizations = freeTeamOrganizations,

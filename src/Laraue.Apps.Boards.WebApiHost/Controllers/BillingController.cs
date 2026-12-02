@@ -1,4 +1,5 @@
 using Laraue.Apps.Boards.Common;
+using Laraue.Apps.Boards.Services.Billing;
 using Laraue.Apps.Boards.WebApiServices;
 using Laraue.Core.DataAccess.Contracts;
 using Microsoft.AspNetCore.Authorization;
@@ -35,6 +36,31 @@ public class BillingController(IBillingService billingService) : ControllerBase
             HttpContext.User.GetOrganizationAuthData(),
             request,
             cancellationToken);
+    }
+
+    [HttpPost("plan-change/preview")]
+    public Task<BillingPlanChange> PreviewPlanChange(
+        [FromBody] ChangePlanRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return billingService.ChangePlan(
+            HttpContext.User.GetOrganizationAuthData(), request, preview: true, cancellationToken);
+    }
+
+    [HttpPost("plan-change")]
+    public Task<BillingPlanChange> ChangePlan(
+        [FromBody] ChangePlanRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        return billingService.ChangePlan(
+            HttpContext.User.GetOrganizationAuthData(), request, preview: false, cancellationToken);
+    }
+
+    [HttpPost("management-link")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public Task<SubscriptionManagementLink> GetManagementLink(CancellationToken cancellationToken = default)
+    {
+        return billingService.GetManagementLink(HttpContext.User.GetOrganizationAuthData(), cancellationToken);
     }
 
     [HttpPost("transactions")]

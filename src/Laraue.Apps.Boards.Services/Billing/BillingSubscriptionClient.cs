@@ -85,6 +85,10 @@ public sealed record ActiveSubscriptionInfo
     /// </summary>
     public bool PeriodResets { get; init; }
 
+    public bool AutoRenews { get; init; }
+
+    public BillingScheduledChange? ScheduledChange { get; init; }
+
     /// <summary>
     /// The organization's file storage in bytes: the tariff's plus the storage add-on's (BRD-341).
     /// </summary>
@@ -95,6 +99,9 @@ public sealed record ActiveSubscriptionInfo
     /// </summary>
     public Guid? StorageAddonId { get; init; }
 }
+
+public sealed record BillingScheduledChange(
+    string TariffId, string TariffCode, Guid? StorageAddonId, DateTime EffectiveAt);
 
 public class BillingSubscriptionClient(
     DatabaseContext context,
@@ -182,6 +189,12 @@ public class BillingSubscriptionClient(
     private static Guid? ParseAddonId(string addonId) =>
         string.IsNullOrEmpty(addonId) ? null : Guid.Parse(addonId);
 
+    private static BillingScheduledChange? MapScheduledChange(ScheduledSubscriptionChange? change)
+        => change is null
+            ? null
+            : new BillingScheduledChange(
+                change.TariffId, change.TariffCode, ParseAddonId(change.StorageAddonId), change.EffectiveAt.ToDateTime());
+
     private static ActiveSubscriptionInfo ToInfo(ActiveSubscriptionResponse response) => response.PayloadCase switch
     {
         ActiveSubscriptionResponse.PayloadOneofCase.LaraueBoardsPersonal => new ActiveSubscriptionInfo
@@ -200,6 +213,8 @@ public class BillingSubscriptionClient(
             LimitPeriodStartedAt = response.LimitPeriodStartedAt.ToDateTime(),
             PeriodEndsAt = response.PeriodEndsAt?.ToDateTime(),
             PeriodResets = response.PeriodResets,
+            AutoRenews = response.AutoRenews,
+            ScheduledChange = MapScheduledChange(response.ScheduledChange),
         },
         ActiveSubscriptionResponse.PayloadOneofCase.LaraueBoardsTeam => new ActiveSubscriptionInfo
         {
@@ -214,6 +229,8 @@ public class BillingSubscriptionClient(
             LimitPeriodStartedAt = response.LimitPeriodStartedAt.ToDateTime(),
             PeriodEndsAt = response.PeriodEndsAt?.ToDateTime(),
             PeriodResets = response.PeriodResets,
+            AutoRenews = response.AutoRenews,
+            ScheduledChange = MapScheduledChange(response.ScheduledChange),
         },
         _ => throw new InvalidOperationException(
             $"Unexpected subscription payload '{response.PayloadCase}' for LaraueBoards."),

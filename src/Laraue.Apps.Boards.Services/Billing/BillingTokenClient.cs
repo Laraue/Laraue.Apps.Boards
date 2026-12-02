@@ -119,6 +119,7 @@ public enum TokenTransactionReason
     Purchase,
     Expiry,
     Spend,
+    Revoked,
 }
 
 public class BillingTokenClient(DatabaseContext context, TokenService.TokenServiceClient client) : IBillingTokenClient
@@ -258,6 +259,7 @@ public class BillingTokenClient(DatabaseContext context, TokenService.TokenServi
         ContractsTokenTransactionReason.Purchase => TokenTransactionReason.Purchase,
         ContractsTokenTransactionReason.Expiry => TokenTransactionReason.Expiry,
         ContractsTokenTransactionReason.Spend => TokenTransactionReason.Spend,
+        ContractsTokenTransactionReason.Revoked => TokenTransactionReason.Revoked,
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
     };
 
