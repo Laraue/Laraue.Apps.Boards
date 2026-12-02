@@ -49,6 +49,24 @@ public class OAuthClientMetadataFetcherTests
     }
 
     [Fact]
+    public async Task Fetch_ShouldAcceptClaudeMetadataUnderOauthPath()
+    {
+        const string claudeClientId = "https://claude.ai/oauth/mcp/client-metadata.json";
+        var fetcher = CreateFetcher(Json(new
+        {
+            client_id = claudeClientId,
+            client_name = "Claude",
+            redirect_uris = new[] { "https://claude.ai/oauth/callback" },
+        }));
+
+        var result = await fetcher.Fetch(claudeClientId, CancellationToken.None);
+
+        Assert.Null(result.Error);
+        Assert.Equal("Claude", result.Metadata!.ClientName);
+        Assert.Equal("claude.ai", result.Metadata.Host);
+    }
+
+    [Fact]
     public async Task Fetch_ShouldAcceptChatGptsDocument_WhenItPrefersPrivateKeyJwt()
     {
         // ChatGPT's document as it was served on 2026-11-20: it asks for private_key_jwt and also supports none.
@@ -144,9 +162,12 @@ public class OAuthClientMetadataFetcherTests
     [InlineData("https://evil.example/oauth/client.json")]
     [InlineData("https://chatgpt.com/oauth/client.json?x=1")]
     [InlineData("https://chatgpt.com.evil.example/oauth/codex/abc/client.json")]
-    [InlineData("https://chatgpt.com/oauth/codex/abc/client.json?x=1")]
-    [InlineData("https://chatgpt.com/oauth/codex/a/b/client.json")]
-    [InlineData("https://chatgpt.com/oauth/codex/abc/client.json/extra")]
+    [InlineData("https://chatgpt.com/oauth-evil/client.json")]
+    [InlineData("https://chatgpt.com/api/oauth/client.json")]
+    [InlineData("https://claude.ai/not-oauth/client.json")]
+    [InlineData("http://chatgpt.com/oauth/client.json")]
+    [InlineData("https://chatgpt.com:444/oauth/client.json")]
+    [InlineData("https://chatgpt.com/oauth/%2e%2e/client.json")]
     [InlineData("https://localhost/oauth/client.json")]
     public async Task Fetch_ShouldReturnUnknownClient_WhenClientIdIsNotAllowed(string clientId)
     {

@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -11,8 +10,8 @@ namespace Laraue.Apps.Boards.Services.OAuth;
 
 /// <summary>
 /// Fetches an MCP client's Client ID Metadata Document - its <c>client_id</c> is the document's URL (BRD-362). Only
-/// configured URLs and Codex's narrowly matched metadata URLs on chatgpt.com are fetched, so the authorize request
-/// can't make Boards request an address of the caller's choice. Usable documents are cached, by their
+/// configured URLs and URLs under the <c>/oauth</c> path on the trusted Claude and ChatGPT hosts are fetched, so the
+/// authorize request can't make Boards request an address of the caller's choice. Usable documents are cached, by their
 /// <c>Cache-Control</c> within limits.
 /// </summary>
 public interface IOAuthClientMetadataFetcher
@@ -27,7 +26,8 @@ public sealed class OAuthClientsOptions
 {
     /// <summary>
     /// The clients' <c>client_id</c>s - the exact URLs of their metadata documents, e.g.
-    /// <c>https://chatgpt.com/oauth/client.json</c>. Codex's per-login metadata URLs are accepted separately.
+    /// <c>https://chatgpt.com/oauth/client.json</c>. Additional documents under trusted hosts' <c>/oauth</c> paths
+    /// are accepted separately.
     /// </summary>
     [Required]
     [MinLength(1)]
@@ -121,17 +121,20 @@ public class OAuthClientMetadataFetcher(
         if (options.Value.AllowedClientIds.Contains(clientId, StringComparer.Ordinal))
             return true;
 
-        // Codex uses a unique CIMD URL per login so its loopback redirect can include a callback id.
-        // Keep the exception pinned to OpenAI's HTTPS host and the documented Codex metadata path.
+        // Codex uses a unique CIMD URL per login so its loopback redirect can include a callback id. Trust only
+        // HTTPS OAuth paths on the exact Claude and ChatGPT hosts, rather than every path on either host.
         return Uri.TryCreate(clientId, UriKind.Absolute, out var uri)
             && uri.Scheme == Uri.UriSchemeHttps
-            && uri.Host == "chatgpt.com"
+            && (uri.Host.Equals("chatgpt.com", StringComparison.OrdinalIgnoreCase)
+                || uri.Host.Equals("claude.ai", StringComparison.OrdinalIgnoreCase))
             && uri.IsDefaultPort
             && string.IsNullOrEmpty(uri.UserInfo)
             && string.IsNullOrEmpty(uri.Query)
             && string.IsNullOrEmpty(uri.Fragment)
-            && (uri.AbsolutePath == "/oauth/codex/client.json"
-                || Regex.IsMatch(uri.AbsolutePath, @"^/oauth/codex/[A-Za-z0-9_-]{1,128}/client\.json$", RegexOptions.CultureInvariant));
+            && !uri.AbsolutePath.Contains('%')
+            && !uri.AbsolutePath.Contains('\\')
+            && (uri.AbsolutePath == "/oauth"
+                || uri.AbsolutePath.StartsWith("/oauth/", StringComparison.Ordinal));
     }
 
     /// <summary>
