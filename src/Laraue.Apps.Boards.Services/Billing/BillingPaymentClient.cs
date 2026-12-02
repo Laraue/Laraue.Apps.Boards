@@ -15,6 +15,12 @@ namespace Laraue.Apps.Boards.Services.Billing;
 /// </summary>
 public interface IBillingPaymentClient
 {
+    Task<BillingPlanChange> ChangePlanAsync(
+        long organizationId, Guid userId, Guid tariffId, BillingStorageCheckout storage,
+        bool preview, CancellationToken cancellationToken);
+
+    Task<string?> GetManagementUrlAsync(long organizationId, Guid userId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Creates a payment for <paramref name="itemId"/> (a tariff or a token pack, see
     /// <paramref name="kind"/>) covering <paramref name="organizationId"/>, paid by
@@ -33,6 +39,16 @@ public interface IBillingPaymentClient
         BillingStorageCheckout? storage,
         CancellationToken cancellationToken);
 }
+
+public sealed record BillingPlanChange(
+    SubscriptionChangeOutcome Outcome,
+    long ChargedMinorUnits,
+    string CurrencyCode,
+    DateTime? EffectiveAt,
+    SubscriptionChangeRefusal Refusal,
+    BillingStorageLimit? StorageOverLimit);
+
+public sealed record BillingStorageLimit(long UsedBytes, long QuotaBytes);
 
 public sealed record BillingCheckout(Guid PaymentId, string Url);
 
@@ -62,6 +78,75 @@ public enum BillingItemKind
 public class BillingPaymentClient(DatabaseContext context, PaymentService.PaymentServiceClient client)
     : IBillingPaymentClient
 {
+    public async Task<BillingPlanChange> ChangePlanAsync(
+        long organizationId, Guid userId, Guid tariffId, BillingStorageCheckout storage,
+        bool preview, CancellationToken cancellationToken)
+    {
+        var organization = await context.ActiveOrganizations()
+            .Where(o => o.Id == organizationId)
+            .Select(o => new { o.Type, o.BillingId })
+            .SingleAsync(cancellationToken);
+
+        var storageCheckout = new StorageCheckout
+        {
+            AddonId = storage.AddonId?.ToString() ?? string.Empty,
+            UsageBytes = storage.UsageBytes,
+        };
+        ChangeSubscriptionResponse response;
+        if (organization.Type == OrganizationType.Personal)
+        {
+            var request = new ChangePersonalSubscriptionRequest
+            {
+                UserId = userId.ToString(),
+                TariffId = tariffId.ToString(),
+                Storage = storageCheckout,
+            };
+            response = preview
+                ? await client.PreviewPersonalSubscriptionChangeAsync(request, cancellationToken: cancellationToken)
+                : await client.ChangePersonalSubscriptionAsync(request, cancellationToken: cancellationToken);
+        }
+        else
+        {
+            var request = new ChangeOrganizationSubscriptionRequest
+            {
+                OrganizationId = organization.BillingId!.Value.ToString(),
+                UserId = userId.ToString(),
+                TariffId = tariffId.ToString(),
+                Storage = storageCheckout,
+            };
+            response = preview
+                ? await client.PreviewOrganizationSubscriptionChangeAsync(request, cancellationToken: cancellationToken)
+                : await client.ChangeOrganizationSubscriptionAsync(request, cancellationToken: cancellationToken);
+        }
+
+        return new BillingPlanChange(
+            response.Outcome,
+            response.ChargedMinorUnits,
+            response.CurrencyCode,
+            response.EffectiveAt?.ToDateTime(),
+            response.Refusal,
+            response.StorageOverLimit is { } limit ? new BillingStorageLimit(limit.UsageBytes, limit.QuotaBytes) : null);
+    }
+
+    public async Task<string?> GetManagementUrlAsync(
+        long organizationId, Guid userId, CancellationToken cancellationToken)
+    {
+        var organization = await context.ActiveOrganizations()
+            .Where(o => o.Id == organizationId)
+            .Select(o => new { o.Type, o.BillingId })
+            .SingleAsync(cancellationToken);
+
+        var response = organization.Type == OrganizationType.Personal
+            ? await client.GetPersonalManagementUrlAsync(
+                new GetPersonalManagementUrlRequest { UserId = userId.ToString() },
+                cancellationToken: cancellationToken)
+            : await client.GetOrganizationManagementUrlAsync(
+                new GetOrganizationManagementUrlRequest { OrganizationId = organization.BillingId!.Value.ToString() },
+                cancellationToken: cancellationToken);
+
+        return string.IsNullOrEmpty(response.Url) ? null : response.Url;
+    }
+
     public async Task<BillingCheckout> CreateCheckoutAsync(
         long organizationId,
         Guid userId,

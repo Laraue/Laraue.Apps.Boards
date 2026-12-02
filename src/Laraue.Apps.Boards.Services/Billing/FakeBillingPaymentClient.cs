@@ -7,6 +7,20 @@ namespace Laraue.Apps.Boards.Services.Billing;
 /// </summary>
 public class FakeBillingPaymentClient : IBillingPaymentClient
 {
+    public Task<BillingPlanChange> ChangePlanAsync(
+        long organizationId, Guid userId, Guid tariffId, BillingStorageCheckout storage,
+        bool preview, CancellationToken cancellationToken)
+        => Task.FromResult(new BillingPlanChange(
+            Laraue.Apps.Billing.Internal.Contracts.SubscriptionChangeOutcome.Refused,
+            0,
+            string.Empty,
+            null,
+            Laraue.Apps.Billing.Internal.Contracts.SubscriptionChangeRefusal.NoRenewingPlan,
+            null));
+
+    public Task<string?> GetManagementUrlAsync(long organizationId, Guid userId, CancellationToken cancellationToken)
+        => Task.FromResult<string?>(null);
+
     public Task<BillingCheckout> CreateCheckoutAsync(
         long organizationId,
         Guid userId,
