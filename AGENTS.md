@@ -685,10 +685,11 @@ dynamically registered client, and both would bring token tables next to `ApiKey
   `OAuth:AuthorizationServer` (`https://boards.laraue.com`), whose RFC 8414 metadata WebApiHost serves at
   `/.well-known/oauth-authorization-server` (`OAuthMetadataController`). nginx passes both well-known paths unchanged.
 - **Clients**: identified by Client ID Metadata Documents (CIMD) - the `client_id` is the URL of a JSON document on
-  the client's own host. The URLs in `OAuth:AllowedClientIds` (WebApiHost: Claude, Claude Code, ChatGPT) are fetched,
-  along with URLs under `/oauth` on the exact `claude.ai` and `chatgpt.com` hosts (`OAuthClientMetadataFetcher`, typed
-  `HttpClient`, 5 s / 5 KB, no redirects, cached by `Cache-Control` within 1 min - 1 h). This supports Codex's rotating
-  per-login callback IDs while keeping trust to the providers' OAuth paths. Other hosts require a config change. No
+  the client's own host. `OAuth:AllowedClientIds` contains trusted `client_id` URL prefixes (WebApiHost:
+  `https://claude.ai/oauth/`, `https://chatgpt.com/oauth`). `OAuthClientMetadataFetcher` accepts a `client_id` that
+  starts with one of them, then fetches the document with a typed `HttpClient` (5 s / 5 KB, no redirects, cached by
+  `Cache-Control` within 1 min - 1 h). This supports Codex's rotating per-login callback IDs. Other prefixes require a
+  config change. No
   dynamic client registration (deprecated by the MCP spec; both clients prefer CIMD). `token_endpoint_auth_method`
   isn't checked: ChatGPT's document says `private_key_jwt` but supports `none`, the only method Boards offers.
 - **Authorize** (`GET /api/oauth/authorize`, anonymous): fetches the client document, checks `redirect_uri` against its

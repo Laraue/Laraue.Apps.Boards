@@ -10,8 +10,8 @@ namespace Laraue.Apps.Boards.Services.OAuth;
 
 /// <summary>
 /// Fetches an MCP client's Client ID Metadata Document - its <c>client_id</c> is the document's URL (BRD-362). Only
-/// configured URLs and URLs under the <c>/oauth</c> path on the trusted Claude and ChatGPT hosts are fetched, so the
-/// authorize request can't make Boards request an address of the caller's choice. Usable documents are cached, by their
+/// client ID prefixes configured in <see cref="OAuthClientsOptions.AllowedClientIds"/> are fetched, so the authorize
+/// request can't make Boards request an address of the caller's choice. Usable documents are cached, by their
 /// <c>Cache-Control</c> within limits.
 /// </summary>
 public interface IOAuthClientMetadataFetcher
@@ -25,9 +25,7 @@ public interface IOAuthClientMetadataFetcher
 public sealed class OAuthClientsOptions
 {
     /// <summary>
-    /// The clients' <c>client_id</c>s - the exact URLs of their metadata documents, e.g.
-    /// <c>https://chatgpt.com/oauth/client.json</c>. Additional documents under trusted hosts' <c>/oauth</c> paths
-    /// are accepted separately.
+    /// Allowed <c>client_id</c> URL prefixes, e.g. <c>https://chatgpt.com/oauth</c>.
     /// </summary>
     [Required]
     [MinLength(1)]
@@ -118,23 +116,8 @@ public class OAuthClientMetadataFetcher(
 
     private bool IsAllowedClient(string clientId)
     {
-        if (options.Value.AllowedClientIds.Contains(clientId, StringComparer.Ordinal))
-            return true;
-
-        // Codex uses a unique CIMD URL per login so its loopback redirect can include a callback id. Trust only
-        // HTTPS OAuth paths on the exact Claude and ChatGPT hosts, rather than every path on either host.
-        return Uri.TryCreate(clientId, UriKind.Absolute, out var uri)
-            && uri.Scheme == Uri.UriSchemeHttps
-            && (uri.Host.Equals("chatgpt.com", StringComparison.OrdinalIgnoreCase)
-                || uri.Host.Equals("claude.ai", StringComparison.OrdinalIgnoreCase))
-            && uri.IsDefaultPort
-            && string.IsNullOrEmpty(uri.UserInfo)
-            && string.IsNullOrEmpty(uri.Query)
-            && string.IsNullOrEmpty(uri.Fragment)
-            && !uri.AbsolutePath.Contains('%')
-            && !uri.AbsolutePath.Contains('\\')
-            && (uri.AbsolutePath == "/oauth"
-                || uri.AbsolutePath.StartsWith("/oauth/", StringComparison.Ordinal));
+        // Codex changes its metadata URL for each login, so configured values are trusted URL prefixes.
+        return options.Value.AllowedClientIds.Any(prefix => clientId.StartsWith(prefix, StringComparison.Ordinal));
     }
 
     /// <summary>

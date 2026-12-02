@@ -53,7 +53,7 @@ public sealed record OAuthClientMetadata(
 public enum OAuthClientMetadataError
 {
     /// <summary>
-    /// The <c>client_id</c> isn't one of <see cref="OAuthClientsOptions.AllowedClientIds"/>.
+    /// The <c>client_id</c> doesn't start with a prefix in <see cref="OAuthClientsOptions.AllowedClientIds"/>.
     /// </summary>
     UnknownClient,
 
