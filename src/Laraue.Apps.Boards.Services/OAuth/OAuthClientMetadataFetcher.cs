@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,9 +11,9 @@ namespace Laraue.Apps.Boards.Services.OAuth;
 
 /// <summary>
 /// Fetches an MCP client's Client ID Metadata Document - its <c>client_id</c> is the document's URL (BRD-362). Only
-/// the URLs listed in <see cref="OAuthClientsOptions.AllowedClientIds"/> are fetched, so the authorize request can't
-/// make Boards request an address of the caller's choice. Usable documents are cached, by their <c>Cache-Control</c>
-/// within limits.
+/// configured URLs and Codex's narrowly matched metadata URLs on chatgpt.com are fetched, so the authorize request
+/// can't make Boards request an address of the caller's choice. Usable documents are cached, by their
+/// <c>Cache-Control</c> within limits.
 /// </summary>
 public interface IOAuthClientMetadataFetcher
 {
@@ -26,7 +27,7 @@ public sealed class OAuthClientsOptions
 {
     /// <summary>
     /// The clients' <c>client_id</c>s - the exact URLs of their metadata documents, e.g.
-    /// <c>https://chatgpt.com/oauth/client.json</c>. A client not listed here can't start a sign-in.
+    /// <c>https://chatgpt.com/oauth/client.json</c>. Codex's per-login metadata URLs are accepted separately.
     /// </summary>
     [Required]
     [MinLength(1)]
@@ -66,7 +67,7 @@ public class OAuthClientMetadataFetcher(
 
     public async Task<OAuthClientMetadataResult> Fetch(string clientId, CancellationToken cancellationToken)
     {
-        if (!options.Value.AllowedClientIds.Contains(clientId, StringComparer.Ordinal))
+        if (!IsAllowedClient(clientId))
             return OAuthClientMetadataResult.Fail(OAuthClientMetadataError.UnknownClient);
 
         var cacheKey = $"oauth-client-metadata:{clientId}";
@@ -113,6 +114,24 @@ public class OAuthClientMetadataFetcher(
             memoryCache.Set(cacheKey, metadata, cacheDuration);
 
         return OAuthClientMetadataResult.Ok(metadata);
+    }
+
+    private bool IsAllowedClient(string clientId)
+    {
+        if (options.Value.AllowedClientIds.Contains(clientId, StringComparer.Ordinal))
+            return true;
+
+        // Codex uses a unique CIMD URL per login so its loopback redirect can include a callback id.
+        // Keep the exception pinned to OpenAI's HTTPS host and the documented Codex metadata path.
+        return Uri.TryCreate(clientId, UriKind.Absolute, out var uri)
+            && uri.Scheme == Uri.UriSchemeHttps
+            && uri.Host == "chatgpt.com"
+            && uri.IsDefaultPort
+            && string.IsNullOrEmpty(uri.UserInfo)
+            && string.IsNullOrEmpty(uri.Query)
+            && string.IsNullOrEmpty(uri.Fragment)
+            && (uri.AbsolutePath == "/oauth/codex/client.json"
+                || Regex.IsMatch(uri.AbsolutePath, @"^/oauth/codex/[A-Za-z0-9_-]{1,128}/client\.json$", RegexOptions.CultureInvariant));
     }
 
     /// <summary>

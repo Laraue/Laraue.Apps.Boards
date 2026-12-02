@@ -31,6 +31,24 @@ public class OAuthClientMetadataFetcherTests
     }
 
     [Fact]
+    public async Task Fetch_ShouldAcceptCodexPerLoginMetadataUrl()
+    {
+        const string codexClientId = "https://chatgpt.com/oauth/codex/7f349a1b-10a6-4fca-a341-78d5d7f20201/client.json";
+        var fetcher = CreateFetcher(Json(new
+        {
+            client_id = codexClientId,
+            client_name = "Codex",
+            redirect_uris = new[] { "http://localhost/callback/7f349a1b-10a6-4fca-a341-78d5d7f20201" },
+        }));
+
+        var result = await fetcher.Fetch(codexClientId, CancellationToken.None);
+
+        Assert.Null(result.Error);
+        Assert.Equal("Codex", result.Metadata!.ClientName);
+        Assert.Equal("chatgpt.com", result.Metadata.Host);
+    }
+
+    [Fact]
     public async Task Fetch_ShouldAcceptChatGptsDocument_WhenItPrefersPrivateKeyJwt()
     {
         // ChatGPT's document as it was served on 2026-11-20: it asks for private_key_jwt and also supports none.
@@ -125,6 +143,10 @@ public class OAuthClientMetadataFetcherTests
     [Theory]
     [InlineData("https://evil.example/oauth/client.json")]
     [InlineData("https://chatgpt.com/oauth/client.json?x=1")]
+    [InlineData("https://chatgpt.com.evil.example/oauth/codex/abc/client.json")]
+    [InlineData("https://chatgpt.com/oauth/codex/abc/client.json?x=1")]
+    [InlineData("https://chatgpt.com/oauth/codex/a/b/client.json")]
+    [InlineData("https://chatgpt.com/oauth/codex/abc/client.json/extra")]
     [InlineData("https://localhost/oauth/client.json")]
     public async Task Fetch_ShouldReturnUnknownClient_WhenClientIdIsNotAllowed(string clientId)
     {

@@ -685,10 +685,12 @@ dynamically registered client, and both would bring token tables next to `ApiKey
   `OAuth:AuthorizationServer` (`https://boards.laraue.com`), whose RFC 8414 metadata WebApiHost serves at
   `/.well-known/oauth-authorization-server` (`OAuthMetadataController`). nginx passes both well-known paths unchanged.
 - **Clients**: identified by Client ID Metadata Documents (CIMD) - the `client_id` is the URL of a JSON document on
-  the client's own host. Only the URLs in `OAuth:AllowedClientIds` (WebApiHost: Claude, Claude Code, ChatGPT) are fetched
-  (`OAuthClientMetadataFetcher`, typed `HttpClient`, 5 s / 5 KB, no redirects, cached by `Cache-Control` within
-  1 min - 1 h), so the authorize request can't make Boards fetch an address of the caller's choice - accepting any URL
-  would need SSRF guards (private addresses, DNS rebinding) we decided not to own. A new client is a config change. No
+  the client's own host. The URLs in `OAuth:AllowedClientIds` (WebApiHost: Claude, Claude Code, ChatGPT) are fetched,
+  along with Codex's fixed `https://chatgpt.com/oauth/codex/client.json` URL and per-login URLs matching
+  `https://chatgpt.com/oauth/codex/{callbackId}/client.json` (`OAuthClientMetadataFetcher`, typed `HttpClient`, 5 s /
+  5 KB, no redirects, cached by `Cache-Control` within 1 min - 1 h). This narrowly scoped exception supports Codex's
+  rotating loopback callback IDs without letting the authorize request make Boards fetch an arbitrary address. Other
+  clients require a config change. No
   dynamic client registration (deprecated by the MCP spec; both clients prefer CIMD). `token_endpoint_auth_method`
   isn't checked: ChatGPT's document says `private_key_jwt` but supports `none`, the only method Boards offers.
 - **Authorize** (`GET /api/oauth/authorize`, anonymous): fetches the client document, checks `redirect_uri` against its
