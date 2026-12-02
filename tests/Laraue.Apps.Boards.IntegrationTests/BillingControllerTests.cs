@@ -499,6 +499,12 @@ public class BillingControllerTests(WebApiTestHost host) : IClassFixture<WebApiT
             : await controller.Execute(x => x.ChangePlan(request));
 
         Assert.Equal(expected, result);
+        host.BillingPaymentClientMock.Verify(x => x.ChangePlanAsync(
+            organization.Id, userId, It.IsAny<Guid>(), It.IsAny<BillingStorageCheckout>(),
+            preview, It.IsAny<CancellationToken>()), Times.Once);
+        host.BillingPaymentClientMock.Verify(x => x.ChangePlanAsync(
+            organization.Id, userId, It.IsAny<Guid>(), It.IsAny<BillingStorageCheckout>(),
+            !preview, It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
