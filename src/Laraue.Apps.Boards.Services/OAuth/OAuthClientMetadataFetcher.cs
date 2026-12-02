@@ -10,9 +10,9 @@ namespace Laraue.Apps.Boards.Services.OAuth;
 
 /// <summary>
 /// Fetches an MCP client's Client ID Metadata Document - its <c>client_id</c> is the document's URL (BRD-362). Only
-/// the URLs listed in <see cref="OAuthClientsOptions.AllowedClientIds"/> are fetched, so the authorize request can't
-/// make Boards request an address of the caller's choice. Usable documents are cached, by their <c>Cache-Control</c>
-/// within limits.
+/// client ID prefixes configured in <see cref="OAuthClientsOptions.AllowedClientIds"/> are fetched, so the authorize
+/// request can't make Boards request an address of the caller's choice. Usable documents are cached, by their
+/// <c>Cache-Control</c> within limits.
 /// </summary>
 public interface IOAuthClientMetadataFetcher
 {
@@ -25,8 +25,7 @@ public interface IOAuthClientMetadataFetcher
 public sealed class OAuthClientsOptions
 {
     /// <summary>
-    /// The clients' <c>client_id</c>s - the exact URLs of their metadata documents, e.g.
-    /// <c>https://chatgpt.com/oauth/client.json</c>. A client not listed here can't start a sign-in.
+    /// Allowed <c>client_id</c> URL prefixes, e.g. <c>https://chatgpt.com/oauth</c>.
     /// </summary>
     [Required]
     [MinLength(1)]
@@ -66,7 +65,7 @@ public class OAuthClientMetadataFetcher(
 
     public async Task<OAuthClientMetadataResult> Fetch(string clientId, CancellationToken cancellationToken)
     {
-        if (!options.Value.AllowedClientIds.Contains(clientId, StringComparer.Ordinal))
+        if (!IsAllowedClient(clientId))
             return OAuthClientMetadataResult.Fail(OAuthClientMetadataError.UnknownClient);
 
         var cacheKey = $"oauth-client-metadata:{clientId}";
@@ -113,6 +112,12 @@ public class OAuthClientMetadataFetcher(
             memoryCache.Set(cacheKey, metadata, cacheDuration);
 
         return OAuthClientMetadataResult.Ok(metadata);
+    }
+
+    private bool IsAllowedClient(string clientId)
+    {
+        // Codex changes its metadata URL for each login, so configured values are trusted URL prefixes.
+        return options.Value.AllowedClientIds.Any(prefix => clientId.StartsWith(prefix, StringComparison.Ordinal));
     }
 
     /// <summary>

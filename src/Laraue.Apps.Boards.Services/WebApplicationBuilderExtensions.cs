@@ -313,7 +313,8 @@ public static class WebApplicationBuilderExtensions
 
         /// <summary>
         /// Fetching MCP clients' metadata documents for OAuth (BRD-362) - only the host serving the authorize endpoint
-        /// needs it. Only the clients in the <c>OAuth</c> section's <c>AllowedClientIds</c> are fetched.
+        /// needs it. Only client IDs starting with a configured prefix in the <c>OAuth</c> section's
+        /// <c>AllowedClientIds</c> are fetched.
         /// </summary>
         public WebApplicationBuilder AddOAuthClientMetadataFetcher()
         {
