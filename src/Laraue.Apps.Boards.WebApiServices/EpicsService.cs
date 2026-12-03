@@ -177,7 +177,7 @@ public class EpicsService(
                 if (!string.IsNullOrEmpty(request.SpaceKey))
                     spaces = spaces.Where(x => x.Key == request.SpaceKey);
 
-                var query = spaces.SelectMany(x => x.Epics!);
+                var query = spaces.SelectMany(x => x.Epics!).Where(x => !x.IsDefault && x.DeletedAt == null);
 
                 if (!string.IsNullOrEmpty(request.SearchString))
                     query = query.Where(x => EF.Functions.ILike(x.Name, request.SearchString.AsSearchable(), SearchExtensions.EscapeCharacter));
@@ -188,6 +188,7 @@ public class EpicsService(
                     {
                         EpicId = x.Id,
                         EpicName = x.Name,
+                        SpaceName = x.Space!.Name,
                         EpicColor = x.Color,
                         Statuses = x.Statuses!
                             .Where(s => s.DeletedAt == null)
@@ -381,6 +382,7 @@ public record EpicStatusesDto
 {
     public required long EpicId { get; set; }
     public required string EpicName { get; set; }
+    public required string SpaceName { get; set; }
     public required string? EpicColor { get; set; }
     public required StatusDto[] Statuses { get; set; }
 }

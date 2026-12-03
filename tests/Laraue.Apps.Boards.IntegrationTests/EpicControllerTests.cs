@@ -361,7 +361,9 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
             userId,
             o => o
                 .AddUser(participatorId, u => u.SetGlobalAccessLevel(x => x.CanRead = true))
-                .AddSpace(userId, "SPA", space => space
+                .AddSpace(userId, "OPS", space => space.WithName("Operations")
+                    .AddEpic(userId, e => e.WithName("Sprint Board")))
+                .AddSpace(userId, "SPA", space => space.WithName("Product")
                     .AddEpic(userId, e => e
                         .WithName("Sprint Board")
                         .AddStatus(s => s.WithName("To Do").WithColor("#111111"))
@@ -375,13 +377,12 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
             }));
 
         Assert.NotNull(result);
-        // The default "DEF" space's own Backlog epic, plus the auto-created Backlog epic that
-        // any additional space gets, plus the explicitly added "Sprint Board" epic.
-        Assert.Equal(3, result.Data.Count);
+        Assert.Equal(2, result.Data.Count);
+        Assert.Contains(result.Data, x => x.EpicName == "Sprint Board" && x.SpaceName == "Operations");
 
         // The builder always seeds one extra default "New" status on epics in non-first spaces,
         // in addition to whatever is added explicitly below.
-        var sprintBoard = Assert.Single(result.Data, x => x.EpicName == "Sprint Board");
+        var sprintBoard = Assert.Single(result.Data, x => x.EpicName == "Sprint Board" && x.SpaceName == "Product");
         Assert.Contains(sprintBoard.Statuses, s => s.Name == "To Do");
         Assert.Contains(sprintBoard.Statuses, s => s.Name == "Done");
     }
@@ -436,10 +437,7 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
             }));
 
         Assert.NotNull(result);
-        // "SPA" auto-gets its own default Backlog epic in addition to the explicit "Sprint Board"
-        // one; neither the default "DEF" space's Backlog epic nor any other space should appear.
-        Assert.Equal(2, result.Data.Count);
-        Assert.Single(result.Data, x => x.EpicName == "Sprint Board");
+        Assert.Equal("Sprint Board", Assert.Single(result.Data).EpicName);
     }
 
     [Fact]
