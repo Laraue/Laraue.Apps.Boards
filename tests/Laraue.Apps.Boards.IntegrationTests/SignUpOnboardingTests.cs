@@ -184,7 +184,9 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
 
         var organization = await GetOrganization(workspace.Organization.Id, userId);
 
-        Assert.Equal(workspace.Board.Id, organization.OnboardingBoardId);
+        Assert.NotNull(organization.OnboardingBoard);
+        Assert.Equal(workspace.Board.Id, organization.OnboardingBoard.Id);
+        Assert.Equal("TSK", organization.OnboardingBoard.SpaceKey);
     }
 
     [Fact]
@@ -210,7 +212,7 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
 
         var organization = await GetOrganization(workspace.Organization.Id, userId);
 
-        Assert.Null(organization.OnboardingBoardId);
+        Assert.Null(organization.OnboardingBoard);
     }
 
     [Fact]
@@ -229,7 +231,7 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
 
         var organization = await GetOrganization(workspace.Organization.Id, userId);
 
-        Assert.Null(organization.OnboardingBoardId);
+        Assert.Null(organization.OnboardingBoard);
     }
 
     private async Task<OrganizationDto> GetOrganization(long organizationId, Guid userId)

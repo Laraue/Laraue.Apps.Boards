@@ -116,7 +116,7 @@ public class OrganizationsService(
                         Color = x.Color,
                     },
                     // Set below, while the user's hint board is waiting for them.
-                    OnboardingBoardId = null,
+                    OnboardingBoard = null,
                 })
                 .FirstOrThrowNotFoundEFAsync($"Organization: {request.AuthData.OrganizationId} is not found", cancellationToken));
 
@@ -125,7 +125,7 @@ public class OrganizationsService(
             request.AuthData.UserId,
             cancellationToken);
 
-        organization.OnboardingBoardId = await GetOnboardingBoardId(request.AuthData, cancellationToken);
+        organization.OnboardingBoard = await GetOnboardingBoard(request.AuthData, cancellationToken);
 
         return organization;
     }
@@ -134,7 +134,7 @@ public class OrganizationsService(
     /// The "Getting started" board sign-up made for the user (BRD-398), while it's in this organization and they
     /// haven't created an issue of their own here: the web app opens it instead of the space page until then.
     /// </summary>
-    private async Task<long?> GetOnboardingBoardId(
+    private async Task<OnboardingBoardDto?> GetOnboardingBoard(
         OrganizationAuthData authData,
         CancellationToken cancellationToken)
     {
@@ -154,7 +154,11 @@ public class OrganizationsService(
             .Where(x => x.DeletedAt == null)
             .Where(x => x.Space!.DeletedAt == null)
             .Where(x => x.Space!.OrganizationId == authData.OrganizationId)
-            .Select(x => (long?)x.Id)
+            .Select(x => new OnboardingBoardDto
+            {
+                Id = x.Id,
+                SpaceKey = x.Space!.Key,
+            })
             .FirstOrDefaultAsyncEF(cancellationToken);
     }
 
@@ -393,7 +397,16 @@ public record OrganizationDto
     /// The user's "Getting started" board (BRD-398), to open on entering the organization; null once they created an
     /// issue of their own here, or deleted the board or all its cards.
     /// </summary>
-    public required long? OnboardingBoardId { get; set; }
+    public required OnboardingBoardDto? OnboardingBoard { get; set; }
+}
+
+/// <summary>
+/// A board to open: its id and its space's key, which its web address needs.
+/// </summary>
+public record OnboardingBoardDto
+{
+    public required long Id { get; set; }
+    public required string SpaceKey { get; set; }
 }
 
 /// <summary>
