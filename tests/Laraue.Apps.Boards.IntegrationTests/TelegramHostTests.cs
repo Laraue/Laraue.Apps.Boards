@@ -904,6 +904,38 @@ public class TelegramHostTests : TelegramIntegrationTest
     }
 
     [Fact]
+    public async Task FirstMessage_ShouldSignUpWithTelegramHintDone_WhenSenderIsNew()
+    {
+        using var host = GetTelegramTestHost();
+        var testScope = host.CreateTestScope();
+
+        await host.SendUpdateAsync(new Update
+        {
+            Message = new Message
+            {
+                From = DefaultUser,
+                Id = 1,
+                Text = "Buy milk",
+                Chat = new Chat { Id = DefaultUser.Id, Type = ChatType.Private },
+            }
+        });
+
+        var db = testScope.Database;
+        var user = await db.Users.AsNoTracking().SingleAsync(x => x.TelegramId == DefaultUser.Id);
+        Assert.Equal(SignUpVia.Bot, user.SignUpVia);
+
+        // The user already does what the Telegram hint teaches (BRD-398), so it's created done.
+        var telegramCardCategory = await db.IssueOnboardingHints
+            .Where(x => x.Hint == OnboardingHint.Telegram && x.Issue!.OwnerId == user.Id)
+            .Select(x => x.Issue!.Status!.Category)
+            .SingleAsync();
+        Assert.Equal(StatusCategory.Completed, telegramCardCategory);
+
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Equal("Buy milk", issue.Title);
+    }
+
+    [Fact]
     public async Task HandleSave_ShouldSetTitleDirectly_WhenSaveCommandHasTrailingText()
     {
         using var host = GetTelegramTestHost();
