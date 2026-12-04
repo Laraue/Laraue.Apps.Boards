@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Laraue.Apps.Boards.DataAccess.Migrations
 {
     [DbContext(typeof(DatabaseContext))]
-    [Migration("20261204170839_AddOnboardingHintsAndSignUpVia")]
+    [Migration("20261204171304_AddOnboardingHintsAndSignUpVia")]
     partial class AddOnboardingHintsAndSignUpVia
     {
         /// <inheritdoc />
@@ -549,10 +549,6 @@ namespace Laraue.Apps.Boards.DataAccess.Migrations
                         .IsFixedLength()
                         .UseCollation("C");
 
-                    b.Property<int?>("OnboardingHint")
-                        .HasColumnType("integer")
-                        .HasColumnName("onboarding_hint");
-
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
@@ -1010,6 +1006,22 @@ namespace Laraue.Apps.Boards.DataAccess.Migrations
                         .HasDatabaseName("ix_issue_numbers_space_id_number");
 
                     b.ToTable("issue_numbers", (string)null);
+                });
+
+            modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.IssueOnboardingHint", b =>
+                {
+                    b.Property<long>("IssueId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("issue_id");
+
+                    b.Property<int>("Hint")
+                        .HasColumnType("integer")
+                        .HasColumnName("hint");
+
+                    b.HasKey("IssueId")
+                        .HasName("pk_issue_onboarding_hints");
+
+                    b.ToTable("issue_onboarding_hints", (string)null);
                 });
 
             modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.IssuePeriodCount", b =>
@@ -2916,6 +2928,18 @@ namespace Laraue.Apps.Boards.DataAccess.Migrations
                     b.Navigation("Issue");
 
                     b.Navigation("Space");
+                });
+
+            modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.IssueOnboardingHint", b =>
+                {
+                    b.HasOne("Laraue.Apps.Boards.DataAccess.Models.Issue", "Issue")
+                        .WithOne()
+                        .HasForeignKey("Laraue.Apps.Boards.DataAccess.Models.IssueOnboardingHint", "IssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_issue_onboarding_hints_issues_issue_id");
+
+                    b.Navigation("Issue");
                 });
 
             modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.IssuePeriodCount", b =>

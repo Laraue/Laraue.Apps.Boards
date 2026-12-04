@@ -27,7 +27,7 @@ public enum IssueCreatedVia
 
     /// <summary>
     /// A hint card added at sign-up to the personal organization's "Getting started" board (BRD-398). Which hint it
-    /// is: <see cref="Models.Issue.OnboardingHint"/>.
+    /// is: <see cref="Models.IssueOnboardingHint"/>.
     /// </summary>
     Onboarding = 4,
 }

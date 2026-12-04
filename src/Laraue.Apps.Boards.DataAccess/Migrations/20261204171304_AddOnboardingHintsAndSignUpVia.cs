@@ -16,11 +16,23 @@ namespace Laraue.Apps.Boards.DataAccess.Migrations
                 type: "integer",
                 nullable: true);
 
-            migrationBuilder.AddColumn<int>(
-                name: "onboarding_hint",
-                table: "issues",
-                type: "integer",
-                nullable: true);
+            migrationBuilder.CreateTable(
+                name: "issue_onboarding_hints",
+                columns: table => new
+                {
+                    issue_id = table.Column<long>(type: "bigint", nullable: false),
+                    hint = table.Column<int>(type: "integer", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_issue_onboarding_hints", x => x.issue_id);
+                    table.ForeignKey(
+                        name: "fk_issue_onboarding_hints_issues_issue_id",
+                        column: x => x.issue_id,
+                        principalTable: "issues",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
 
             // BRD-398 removes the setup window: sign-up creates the "Getting started" board instead. Organizations whose
             // owner never finished the window are marked as set up at their creation, like AddOrganizationSetup did
@@ -37,13 +49,12 @@ namespace Laraue.Apps.Boards.DataAccess.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropTable(
+                name: "issue_onboarding_hints");
+
             migrationBuilder.DropColumn(
                 name: "sign_up_via",
                 table: "users");
-
-            migrationBuilder.DropColumn(
-                name: "onboarding_hint",
-                table: "issues");
         }
     }
 }
