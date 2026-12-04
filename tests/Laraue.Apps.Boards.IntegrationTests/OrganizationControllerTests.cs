@@ -55,6 +55,7 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
         Assert.Equal(8, organization.JoinCode!.Length);
         Assert.True(organization.CreatedAt != default);
         Assert.True(organization.UpdatedAt != default);
+        Assert.Equal(organization.CreatedAt, organization.SetupCompletedAt);
         
         var organizationUsers = await testScope.Database.OrganizationUsers.ToListAsyncEF();
         var organizationUser = Assert.Single(organizationUsers);
@@ -68,7 +69,8 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
         
         var spaces = await testScope.Database.Spaces.ToListAsyncEF();
         var space = Assert.Single(spaces);
-        Assert.Equal("Default Space", space.Name);
+        Assert.Equal("Org 1", space.Name);
+        Assert.Equal("ORG", space.Key);
         Assert.False(string.IsNullOrEmpty(space.Color));
         Assert.Equal(userId, space.CreatorId);
         Assert.Equal(organization.Id, space.OrganizationId);

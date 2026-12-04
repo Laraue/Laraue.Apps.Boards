@@ -251,8 +251,7 @@ public record CreateSpaceRequest
     [MinLength(7)]
     public required string Color { get; set; }
     
-    [MaxLength(3)]
-    [MinLength(3)]
+    [SpaceKey]
     public required string Key { get; set; }
 }
 
@@ -270,8 +269,7 @@ public record UpdateSpaceRequest
     [MinLength(7)]
     public required string Color { get; set; }
     
-    [MaxLength(3)]
-    [MinLength(3)]
+    [SpaceKey]
     public required string NewKey { get; set; }
 
     /// <summary>

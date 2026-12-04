@@ -171,6 +171,13 @@ public class CoreOrganizationsService(
             isPersonal: false,
             ownerProfile);
 
+        // No setup window and no hint cards (BRD-398): the team's first space is named after it, so its issues
+        // read as the team's (ACM-1 for "Acme Studio") rather than DEF-1.
+        var space = entity.Spaces!.Single();
+        space.Name = name;
+        space.Key = SpaceKey.FromName(name);
+        entity.SetupCompletedAt = timestamp;
+
         context.Organizations.Add(entity);
         await context.SaveChangesAsync(cancellationToken);
 

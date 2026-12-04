@@ -54,8 +54,11 @@ See [README.md](README.md) for the human overview, local run and permissions mod
 
 `Organization` → `Space` (short `Key`, e.g. `UNC`) → `Epic` → `Status` → `Issue`. `IssueNumber` is a per-space
 sequential number; with the space key it forms the `IssueKey` shown everywhere (`UNC-24`). Every space has an
-undeletable `IsDefault` epic (the backlog). Spaces have no default one (BRD-293): sign-up and organization creation make a
-regular "Default Space" (`DEF`), which can be renamed, moved and deleted like any other.
+undeletable `IsDefault` epic (the backlog). Spaces have no default one (BRD-293): the first space of a new organization is
+a regular one, which can be renamed, moved and deleted like any other. Sign-up names it "My tasks" (`TSK`) with the
+"Getting started" board (`OnboardingWorkspace`); a team organization's is named after the organization, keyed by
+`SpaceKey.FromName` ("Acme Studio" → `ACM`, "Ромашка" → `ROM`) (BRD-398). A key is three Latin letters (`SpaceKey`,
+`[SpaceKey]` on create and rename): the bot matches issue keys by Latin letters only.
 
 `Epic.Status` (New/Active/Done) is derived from the epic's active issues and never set by hand (BRD-323): New with none
 or all Created, Done with all Completed, Active otherwise. It's a stored column, so every write that can change it

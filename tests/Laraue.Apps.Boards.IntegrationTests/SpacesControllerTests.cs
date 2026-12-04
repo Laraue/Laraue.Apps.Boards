@@ -43,6 +43,74 @@ public class SpacesControllerTests(WebApiTestHost host) : IClassFixture<WebApiTe
         var epic = Assert.Single(space.Epics!);
         Assert.True(epic.IsDefault);
     }
+
+    [Theory]
+    [InlineData("РОМ")]
+    [InlineData("AB1")]
+    [InlineData("ÉCO")]
+    public async Task Create_ShouldReturn400_WhenKeyIsNotThreeLatinLetters(string key)
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _spacesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.Create(
+                new CreateSpaceRequest
+                {
+                    Name = "Space 1",
+                    Color = "#ffffff",
+                    Key = key,
+                })));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+        Assert.Equal(1, await testScope.Database.Spaces.CountAsyncEF());
+    }
+
+    [Fact]
+    public async Task Create_ShouldUppercaseKey_WhenGivenInLowercase()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+
+        var spaceKey = await _spacesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.Create(
+                new CreateSpaceRequest
+                {
+                    Name = "Space 1",
+                    Color = "#ffffff",
+                    Key = "spa",
+                }));
+
+        Assert.Equal("SPA", spaceKey);
+    }
+
+    [Fact]
+    public async Task Update_ShouldReturn400_WhenNewKeyIsNotThreeLatinLetters()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+        var space = organization.GetSpace(0);
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _spacesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.Update(
+                space.Key,
+                new UpdateSpaceRequest
+                {
+                    Name = space.Name,
+                    Color = "#ffffff",
+                    NewKey = "РОМ",
+                })));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+        var saved = await testScope.Database.Spaces.SingleAsyncEF(x => x.Id == space.Id);
+        Assert.Equal(space.Key, saved.Key);
+    }
     
     [Fact]
     public async Task User_ShouldCreateSpaceInOrganization_WhenHasAccess()

@@ -180,4 +180,7 @@
     <data name="InvalidHttpUrl" xml:space="preserve">
         <value>The {0} field is not a valid http or https URL.</value>
     </data>
+    <data name="InvalidSpaceKey" xml:space="preserve">
+        <value>The {0} field must be {1} Latin letters (A-Z).</value>
+    </data>
 </root>

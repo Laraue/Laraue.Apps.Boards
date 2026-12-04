@@ -368,5 +368,11 @@ namespace Laraue.Apps.Boards.WebApiServices.Resources {
                 return ResourceManager.GetString("InvalidHttpUrl", resourceCulture);
             }
         }
+        
+        internal static string InvalidSpaceKey {
+            get {
+                return ResourceManager.GetString("InvalidSpaceKey", resourceCulture);
+            }
+        }
     }
 }
