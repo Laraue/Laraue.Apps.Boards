@@ -79,6 +79,12 @@ public class Issue
     public ApiKey? CreatedByApiKey { get; set; }
 
     /// <summary>
+    /// Which hint card it is, for an issue created as <see cref="IssueCreatedVia.Onboarding"/> (BRD-398). Null for
+    /// every other issue.
+    /// </summary>
+    public OnboardingHint? OnboardingHint { get; set; }
+
+    /// <summary>
     /// The field used for sorting
     /// </summary>
     public required string LexoRank { get; set; }

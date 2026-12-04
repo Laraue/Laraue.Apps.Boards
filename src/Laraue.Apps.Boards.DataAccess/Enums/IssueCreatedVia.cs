@@ -24,4 +24,10 @@ public enum IssueCreatedVia
     /// Through MCP with an API key issued by agent sign-in (the key has an <c>AgentSignInRequest</c>).
     /// </summary>
     Agent = 3,
+
+    /// <summary>
+    /// A hint card added at sign-up to the personal organization's "Getting started" board (BRD-398). Which hint it
+    /// is: <see cref="Models.Issue.OnboardingHint"/>.
+    /// </summary>
+    Onboarding = 4,
 }

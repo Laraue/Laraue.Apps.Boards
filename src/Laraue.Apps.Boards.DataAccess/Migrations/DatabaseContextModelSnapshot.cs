@@ -546,6 +546,10 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
                         .IsFixedLength()
                         .UseCollation("C");
 
+                    b.Property<int?>("OnboardingHint")
+                        .HasColumnType("integer")
+                        .HasColumnName("onboarding_hint");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
@@ -2223,6 +2227,10 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("sign_up_source");
+
+                    b.Property<int?>("SignUpVia")
+                        .HasColumnType("integer")
+                        .HasColumnName("sign_up_via");
 
                     b.Property<long?>("TelegramId")
                         .HasColumnType("bigint")
