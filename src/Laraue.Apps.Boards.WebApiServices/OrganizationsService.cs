@@ -125,6 +125,8 @@ public class OrganizationsService(
                     },
                     // Set below, for the owner of an organization that isn't set up.
                     Setup = null,
+                    // Set below, while the user's hint board is waiting for them.
+                    OnboardingBoardId = null,
                 })
                 .FirstOrThrowNotFoundEFAsync($"Organization: {request.AuthData.OrganizationId} is not found", cancellationToken));
 
@@ -134,8 +136,37 @@ public class OrganizationsService(
             cancellationToken);
 
         organization.Setup = await GetSetup(request.AuthData, cancellationToken);
+        organization.OnboardingBoardId = await GetOnboardingBoardId(request.AuthData, cancellationToken);
 
         return organization;
+    }
+
+    /// <summary>
+    /// The "Getting started" board sign-up made for the user (BRD-398), while it's in this organization and they
+    /// haven't created an issue of their own here: the web app opens it instead of the space page until then.
+    /// </summary>
+    private async Task<long?> GetOnboardingBoardId(
+        OrganizationAuthData authData,
+        CancellationToken cancellationToken)
+    {
+        var hasOwnIssues = await context.ActiveIssues()
+            .Where(x => x.OwnerId == authData.UserId)
+            .Where(x => x.CreatedVia != IssueCreatedVia.Onboarding)
+            .Where(x => x.Status!.Epic!.Space!.OrganizationId == authData.OrganizationId)
+            .AnyAsyncEF(cancellationToken);
+
+        if (hasOwnIssues)
+            return null;
+
+        return await context.IssueOnboardingHints
+            .Where(x => x.Issue!.OwnerId == authData.UserId)
+            .Where(x => x.Issue!.DeletedAt == null)
+            .Select(x => x.Issue!.Status!.Epic!)
+            .Where(x => x.DeletedAt == null)
+            .Where(x => x.Space!.DeletedAt == null)
+            .Where(x => x.Space!.OrganizationId == authData.OrganizationId)
+            .Select(x => (long?)x.Id)
+            .FirstOrDefaultAsyncEF(cancellationToken);
     }
 
     public async Task<CreateOrganizationResponse> Create(CreateOrganizationRequest request, CancellationToken cancellationToken)
@@ -425,6 +456,12 @@ public record OrganizationDto
     /// its owner.
     /// </summary>
     public required OrganizationSetupDto? Setup { get; set; }
+
+    /// <summary>
+    /// The user's "Getting started" board (BRD-398), to open on entering the organization; null once they created an
+    /// issue of their own here, or deleted the board or all its cards.
+    /// </summary>
+    public required long? OnboardingBoardId { get; set; }
 }
 
 /// <summary>

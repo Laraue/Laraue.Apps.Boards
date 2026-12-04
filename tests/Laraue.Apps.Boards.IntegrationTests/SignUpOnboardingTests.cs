@@ -17,6 +17,8 @@ namespace Laraue.Apps.Boards.IntegrationTests;
 public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTestHost>
 {
     private readonly Proxy<SpacesController> _spacesController = host.Controller<SpacesController>();
+    private readonly Proxy<OrganizationsController> _organizationsController =
+        host.Controller<OrganizationsController>();
 
     [Fact]
     public async Task SignUp_ShouldCreateGettingStartedBoard_WhenSignedUpWithTelegramOnWeb()
@@ -168,6 +170,76 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
                 }));
 
         Assert.Equal("TSK-6", issueKey);
+    }
+
+    [Fact]
+    public async Task GetOrganization_ShouldReturnOnboardingBoard_WhenUserHasNoOwnIssues()
+    {
+        using var testScope = host.CreateTestScope();
+        var service = testScope.Services.GetRequiredService<ICoreUserService>();
+        var userId = await service.SignUpAsync(
+            testScope.Database,
+            new TelegramUserProfile(105, "new_user", "New", "User", "en"));
+        var workspace = await LoadWorkspace(testScope, userId);
+
+        var organization = await GetOrganization(workspace.Organization.Id, userId);
+
+        Assert.Equal(workspace.Board.Id, organization.OnboardingBoardId);
+        Assert.Null(organization.Setup);
+    }
+
+    [Fact]
+    public async Task GetOrganization_ShouldNotReturnOnboardingBoard_WhenUserCreatedOwnIssue()
+    {
+        using var testScope = host.CreateTestScope();
+        var service = testScope.Services.GetRequiredService<ICoreUserService>();
+        var userId = await service.SignUpAsync(
+            testScope.Database,
+            new TelegramUserProfile(106, "active_user", "Active", "User", "en"));
+        var workspace = await LoadWorkspace(testScope, userId);
+
+        await _spacesController
+            .WithOrganizationAuthorization(workspace.Organization.Id, userId)
+            .Execute(x => x.CreateBacklogIssue(
+                "TSK",
+                new CreateBacklogIssueRequest
+                {
+                    Title = "My first issue",
+                    Content = "",
+                    AssigneeId = userId,
+                }));
+
+        var organization = await GetOrganization(workspace.Organization.Id, userId);
+
+        Assert.Null(organization.OnboardingBoardId);
+    }
+
+    [Fact]
+    public async Task GetOrganization_ShouldNotReturnOnboardingBoard_WhenBoardIsDeleted()
+    {
+        using var testScope = host.CreateTestScope();
+        var service = testScope.Services.GetRequiredService<ICoreUserService>();
+        var userId = await service.SignUpAsync(
+            testScope.Database,
+            new TelegramUserProfile(107, "tidy_user", "Tidy", "User", "en"));
+        var workspace = await LoadWorkspace(testScope, userId);
+
+        await testScope.Database.Epics
+            .Where(x => x.Id == workspace.Board.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.DeletedAt, DateTime.UtcNow));
+
+        var organization = await GetOrganization(workspace.Organization.Id, userId);
+
+        Assert.Null(organization.OnboardingBoardId);
+    }
+
+    private async Task<OrganizationDto> GetOrganization(long organizationId, Guid userId)
+    {
+        var organization = await _organizationsController
+            .WithOrganizationAuthorization(organizationId, userId)
+            .Execute(x => x.GetOrganization());
+
+        return organization!;
     }
 
     private static async Task<Workspace> LoadWorkspace(WebApiTestHostScope testScope, Guid userId)
