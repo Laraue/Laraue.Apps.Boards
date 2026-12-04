@@ -1,4 +1,5 @@
 using Laraue.Apps.Boards.DataAccess;
+using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.Services;
 
 namespace Laraue.Apps.Boards.IntegrationTests.Infrastructure;
@@ -12,12 +13,13 @@ public static class CoreUserServiceTestExtensions
     public static async Task<Guid> SignUpAsync(
         this ICoreUserService service,
         DatabaseContext database,
-        TelegramUserProfile profile)
+        TelegramUserProfile profile,
+        SignUpVia signUpVia = SignUpVia.Web)
     {
         var identity = await service.ResolveTelegramIdentity(profile, CancellationToken.None);
 
         await using var transaction = await database.Database.BeginTransactionAsync();
-        var userId = await service.CreateIfTelegramIdNotExists(profile, identity, CancellationToken.None);
+        var userId = await service.CreateIfTelegramIdNotExists(profile, identity, signUpVia, CancellationToken.None);
         await transaction.CommitAsync();
 
         return userId;

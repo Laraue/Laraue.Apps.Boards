@@ -41,7 +41,7 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
 
         // Recorded, no card yet: the sender is asked for the epic.
         var db = host.CreateScope().GetDatabaseContext();
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         var telegramMessageId = Assert.Single(await db.TelegramMessages.AsNoTracking().ToListAsyncLinqToDB()).Id;
 
         var picker = host.Requests().Single<SendMessageRequest>();
@@ -55,7 +55,7 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
         // A backlog epic has a single status: picking it saves right away.
         await TapPicker(host, AdminUser, backlogButton.CallbackData!);
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Buy milk", issue.Title);
         Assert.Null(issue.Content);
         Assert.Equal(organization.GetStatus(0, 0, 0).Id, issue.StatusId);
@@ -94,7 +94,7 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
             x => x.Text == "Only the person who saved this message can choose where it goes.");
 
         var db = host.CreateScope().GetDatabaseContext();
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -135,11 +135,11 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
 
         // Nothing is created until the last level is picked.
         var db = host.CreateScope().GetDatabaseContext();
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
 
         await TapPicker(host, AdminUser, $"/save/where/{telegramMessageId}/false/3/{status.Id}");
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal(status.Id, issue.StatusId);
         Assert.Equal("Plan the trip", issue.Title);
     }
@@ -183,7 +183,7 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
         await TapPicker(host, AdminUser, await BacklogCallback(host, organization, 5));
 
         var db = host.CreateScope().GetDatabaseContext();
-        Assert.Equal("Buy oat milk", Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB()).Title);
+        Assert.Equal("Buy oat milk", Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB()).Title);
     }
 
     [Fact]
@@ -201,7 +201,7 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
         await TapPicker(host, AdminUser, callback);
 
         var db = host.CreateScope().GetDatabaseContext();
-        Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
         await TapPicker(host, AdminUser, await BacklogCallback(host, organization, 5));
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Holiday", issue.Title);
         Assert.Null(issue.Content);
         Assert.Equal(2, (await db.IssueAttachments.AsNoTracking().Where(x => x.IssueId == issue.Id).ToListAsyncLinqToDB()).Count);
@@ -258,11 +258,11 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
         // Someone else can't pick for the /save they didn't send.
         await TapPicker(host, MemberUser, callback, replyTo: saveCommand);
         var db = host.CreateScope().GetDatabaseContext();
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
 
         await TapPicker(host, AdminUser, callback, replyTo: saveCommand);
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Fix login", issue.Title);
         Assert.Equal("the login page throws 500", issue.Content);
     }
@@ -286,7 +286,7 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
             host.Requests().OfType<AnswerCallbackQueryRequest>(),
             x => x.ShowAlert == true);
         var db = host.CreateScope().GetDatabaseContext();
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -427,7 +427,7 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
         await TapPicker(host, AdminUser, backlogCallback, replyDeleted: true);
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Fix login bug", issue.Title);
         Assert.Equal("- Login fails on retry", issue.Content);
     }

@@ -1,0 +1,93 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+
+<root>
+    <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+        <xsd:element name="root" msdata:IsDataSet="true">
+
+        </xsd:element>
+    </xsd:schema>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>1.3</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+        <data name="SpaceName" xml:space="preserve">
+        <value>Мои задачи</value>
+    </data>
+    <data name="BacklogName" xml:space="preserve">
+        <value>Бэклог</value>
+    </data>
+    <data name="BoardName" xml:space="preserve">
+        <value>Знакомство</value>
+    </data>
+    <data name="StatusToDo" xml:space="preserve">
+        <value>К выполнению</value>
+    </data>
+    <data name="StatusInProgress" xml:space="preserve">
+        <value>В работе</value>
+    </data>
+    <data name="StatusReview" xml:space="preserve">
+        <value>На проверке</value>
+    </data>
+    <data name="StatusDone" xml:space="preserve">
+        <value>Готово</value>
+    </data>
+    <data name="HintDragTitle" xml:space="preserve">
+        <value>Перетащите эту карточку в «Готово»</value>
+    </data>
+    <data name="HintDragContent" xml:space="preserve">
+        <value>Так отмечаются все подсказки на этой доске: перетащите карточку в колонку «Готово».
+
+Колонки — это статусы задач. Их можно переименовать, добавить или удалить в настройках доски. Пространство «Мои задачи» можно переименовать в его настройках.
+
+Когда подсказки станут не нужны, удалите эту доску — задачи в других местах не пострадают.</value>
+    </data>
+    <data name="HintTelegramTitle" xml:space="preserve">
+        <value>Перешлите сообщение боту @msgboard_bot — оно станет задачей</value>
+    </data>
+    <data name="HintTelegramLinkContent" xml:space="preserve">
+        <value>1. Подключите Telegram: [Личный профиль → Способы входа](/account).
+2. Перешлите боту [@msgboard_bot](https://t.me/msgboard_bot) любое сообщение. Оно появится в бэклоге пространства «Мои задачи» вместе с фото и автором.
+
+В групповом чате добавьте бота, выполните /link и отвечайте командой /save на сообщения, которые нужно сохранить.</value>
+    </data>
+    <data name="HintTelegramLinkedContent" xml:space="preserve">
+        <value>Перешлите боту [@msgboard_bot](https://t.me/msgboard_bot) любое сообщение. Оно появится в бэклоге пространства «Мои задачи» вместе с фото и автором.
+
+В групповом чате добавьте бота, выполните /link и отвечайте командой /save на сообщения, которые нужно сохранить.</value>
+    </data>
+    <data name="HintTelegramBotContent" xml:space="preserve">
+        <value>Вы уже пользуетесь ботом: всё, что вы пересылаете [@msgboard_bot](https://t.me/msgboard_bot), попадает в бэклог пространства «Мои задачи» вместе с фото и автором.
+
+В групповом чате добавьте бота, выполните /link и отвечайте командой /save на сообщения, которые нужно сохранить.</value>
+    </data>
+    <data name="HintOpenIssueTitle" xml:space="preserve">
+        <value>Откройте эту задачу и оставьте комментарий</value>
+    </data>
+    <data name="HintOpenIssueContent" xml:space="preserve">
+        <value>В задаче есть описание, комментарии, вложения, исполнитель и связи с другими задачами.
+
+Напишите комментарий ниже: он появится на вкладке «Комментарии», а все изменения задачи — на вкладке «История».</value>
+    </data>
+    <data name="HintCreateIssueTitle" xml:space="preserve">
+        <value>Добавьте свою первую задачу</value>
+    </data>
+    <data name="HintCreateIssueContent" xml:space="preserve">
+        <value>Нажмите «Добавить задачу» вверху или «+» в колонке доски. На странице «Все задачи» собраны задачи из всех пространств.</value>
+    </data>
+    <data name="HintInviteTitle" xml:space="preserve">
+        <value>Позовите коллегу</value>
+    </data>
+    <data name="HintInviteContent" xml:space="preserve">
+        <value>Личная организация — только для вас. Чтобы работать вместе, создайте командную организацию (переключатель организаций → «Создать организацию») и отправьте коллегам ссылку-приглашение.
+
+Необязательно: эту карточку можно сразу перетащить в «Готово».</value>
+    </data>
+</root>

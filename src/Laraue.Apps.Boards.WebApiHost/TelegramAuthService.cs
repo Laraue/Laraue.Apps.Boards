@@ -1,4 +1,5 @@
-﻿using System.Collections.Specialized;
+﻿using Laraue.Apps.Boards.DataAccess.Enums;
+using System.Collections.Specialized;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -236,7 +237,7 @@ public class TelegramAuthService(
         var identity = await coreUserService.ResolveTelegramIdentity(profile, cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var userId = await coreUserService.CreateIfTelegramIdNotExists(profile, identity, cancellationToken);
+        var userId = await coreUserService.CreateIfTelegramIdNotExists(profile, identity, SignUpVia.Web, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return userId;
