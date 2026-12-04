@@ -236,8 +236,7 @@ Prometheus on every host's `/_metrics` (`System.Diagnostics.Metrics`, meter `Lar
 - **Counters are events**, recorded after the save by the host handling the event (each `AddMeter`s it):
   `boards_issues_created_total{source}` (`telegram` with a Telegram message, `mcp` with an API key, else `web`),
   `boards_issues_completed_total` (moved into a `Completed` status), `boards_organizations_created_total{type}`
-  (`organization`, or `personal` at sign-up), `boards_organization_setups_completed_total{demo_data}` (`added`,
-  `skipped`), `boards_retros_started_total`, `boards_issues_deleted_total` (single
+  (`organization`, or `personal` at sign-up), `boards_retros_started_total`, `boards_issues_deleted_total` (single
   deletes; cascaded ones only show in the gauge). Every counter records zero for each known label value at start
   (`BoardsMetrics`, `RetroMetrics`) so `increase()` sees the first event - do the same for new counters/labels.
 - **Gauges are state**, read from the database every 60 s (`BoardsStateMetrics`, WebApiServices, WebApiHost only):
@@ -253,7 +252,8 @@ Prometheus on every host's `/_metrics` (`System.Diagnostics.Metrics`, meter `Lar
   `30d`, `all`, by `User.CreatedAt`) and reached each step, by their sign-in methods now (`telegram`, `google`, `both`).
   Steps (`BoardsStateMetrics.FunnelSteps`), each counted on its own: `registered`, `setup_completed` (an organization
   they own finished setup after it was created - organizations from before BRD-293 were backfilled with
-  `setup_completed_at = created_at` and don't count), `first_issue`
+  `setup_completed_at = created_at` and don't count; BRD-398 removed the setup window, so only users who finished it
+  before then reach this step), `first_issue`
   (an issue they created, not counting web issues created up to their organization's setup completion - the setup
   window's demo data), `org_created` (a team organization, deleted ones too), `teammate_joined` (a team organization
   they own has another current member), `returned_d1`/`returned_w1` (`LastSeenAt` at least 1/7 days after sign-up -
@@ -261,8 +261,8 @@ Prometheus on every host's `/_metrics` (`System.Diagnostics.Metrics`, meter `Lar
   ago: the base for the two returned steps, so a 7d/30d cohort's retention leaves out users too new to have come back,
   BRD-356). One query loads a row of flags per user; cohorts and methods are split in memory.
   `boards_funnel_users_by_demo_data{cohort, demo_data, step}` (BRD-356) splits it by the setup window's choice,
-  `Organization.SetupDemoDataAdded` (set by `CompleteSetup`; the migration backfilled organizations that went through
-  the window by whether they had a web issue created up to the completion): `added` if any organization the user owns
+  `Organization.SetupDemoDataAdded` (set when the window was finished, until BRD-398 removed it; the migration
+  backfilled organizations that went through the window by whether they had a web issue created up to the completion): `added` if any organization the user owns
   added the demo issues, else `skipped` if one finished setup without them, else `no_setup`.
   Also in WebApiHost: `boards_storage_operations_pending` and `boards_storage_operations_oldest_age_seconds`, the
   Storage outbox (`StorageReferenceOperationsSender`, see "Uploaded files").

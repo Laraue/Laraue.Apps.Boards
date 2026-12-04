@@ -153,18 +153,6 @@ namespace Laraue.Apps.Boards.WebApiServices.Resources {
             }
         }
         
-        internal static string OnlyOrganizationOwnerCanSetUp {
-            get {
-                return ResourceManager.GetString("OnlyOrganizationOwnerCanSetUp", resourceCulture);
-            }
-        }
-        
-        internal static string OrganizationAlreadySetUp {
-            get {
-                return ResourceManager.GetString("OrganizationAlreadySetUp", resourceCulture);
-            }
-        }
-        
         internal static string SpaceDirectPermissionEntityNotFound {
             get {
                 return ResourceManager.GetString("SpaceDirectPermissionEntityNotFound", resourceCulture);

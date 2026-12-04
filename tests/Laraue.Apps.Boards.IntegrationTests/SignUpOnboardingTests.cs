@@ -185,7 +185,6 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
         var organization = await GetOrganization(workspace.Organization.Id, userId);
 
         Assert.Equal(workspace.Board.Id, organization.OnboardingBoardId);
-        Assert.Null(organization.Setup);
     }
 
     [Fact]
