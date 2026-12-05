@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.AspNetCore.Authentication;
+using ModelContextProtocol.Protocol;
 using Laraue.Apps.Boards.Services.Metrics;
 using OpenTelemetry.Metrics;
 using Telegram.Bot;
@@ -69,10 +70,14 @@ public sealed class Program
         builder.Services.AddControllers();
         builder.AddValidatedOptions<ServerCardOptions>("ServerCard");
 
+        // There are no resources here. Clients such as Codex list them without checking the server's capabilities, and
+        // without these handlers every such call is refused and logged as a failed request (BRD-406).
         builder.Services
             .AddMcpServer(options => options.ServerInstructions = McpServerInstructions.Text)
             .WithHttpTransport()
             .WithToolsFromAssembly()
+            .WithListResourcesHandler((_, _) => ValueTask.FromResult(new ListResourcesResult()))
+            .WithListResourceTemplatesHandler((_, _) => ValueTask.FromResult(new ListResourceTemplatesResult()))
             .WithRequestFilters(filters => filters.AddCallToolFilter(McpToolCallFilter.Create));
         builder.Services.AddSingleton<McpToolMetrics>();
 
