@@ -33,9 +33,6 @@
     <data name="StatusInProgress" xml:space="preserve">
         <value>В работе</value>
     </data>
-    <data name="StatusReview" xml:space="preserve">
-        <value>На проверке</value>
-    </data>
     <data name="StatusDone" xml:space="preserve">
         <value>Готово</value>
     </data>
@@ -43,7 +40,7 @@
         <value>Перетащите эту карточку в «Готово»</value>
     </data>
     <data name="HintDragContent" xml:space="preserve">
-        <value>Так отмечаются все подсказки на этой доске: перетащите карточку в колонку «Готово».
+        <value>Так отмечаются все подсказки на этой доске: перетащите карточку в колонку «Готово». На телефоне откройте карточку и выберите статус «Готово».
 
 Колонки — это статусы задач. Их можно переименовать, добавить или удалить в настройках доски. Пространство «Мои задачи» можно переименовать в его настройках.
 
