@@ -7,22 +7,26 @@ public class SpaceKeyTests
 {
     [Theory]
     [InlineData("Acme Studio", "ACM")]
-    [InlineData("Ромашка", "ROM")]
-    [InlineData("Жук", "ZHU")]
-    [InlineData("Йога", "YOG")]
-    [InlineData("École", "ECO")]
     [InlineData("3D Studio", "DST")]
-    [InlineData("AI", "AIX")]
-    [InlineData("Я", "YAX")]
-    [InlineData("123 !!!", "DEF")]
-    [InlineData("  ", "DEF")]
-    [InlineData(null, "DEF")]
-    public void FromName_ShouldMakeLatinKey_FromAnyName(string? name, string expected)
+    [InlineData("a-b c", "ABC")]
+    [InlineData("École", "COL")]
+    public void Suggest_ShouldTakeFirstThreeLatinLetters(string name, string expected)
     {
-        var key = SpaceKey.FromName(name);
+        var key = SpaceKey.Suggest(name);
 
         Assert.Equal(expected, key);
         Assert.True(SpaceKey.IsValid(key));
+    }
+
+    [Theory]
+    [InlineData("Ромашка")]
+    [InlineData("AI")]
+    [InlineData("123 !!!")]
+    [InlineData("  ")]
+    [InlineData(null)]
+    public void Suggest_ShouldSuggestNothing_WhenNameHasFewerThanThreeLatinLetters(string? name)
+    {
+        Assert.Null(SpaceKey.Suggest(name));
     }
 
     [Theory]

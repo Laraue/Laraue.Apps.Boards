@@ -417,6 +417,47 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
     }
 
     [Fact]
+    public async Task CreateOrganization_ShouldUseGivenSpaceKey_WhenNameHasNoLatinLetters()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+
+        await _organizationsController
+            .WithUserAuthorization(userId)
+            .Execute(x => x.Create(
+                new CreateOrganizationRequest
+                {
+                    Name = "Ромашка",
+                    Color = "#ffffff",
+                    Slug = "romashka",
+                    SpaceKey = "rom",
+                }));
+
+        var space = await testScope.Database.Spaces.SingleAsync();
+        Assert.Equal("ROM", space.Key);
+    }
+
+    [Fact]
+    public async Task CreateOrganization_ShouldReturn400_WhenSpaceKeyMissingAndNameHasNoLatinLetters()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _organizationsController
+            .WithUserAuthorization(userId)
+            .Execute(x => x.Create(
+                new CreateOrganizationRequest
+                {
+                    Name = "Ромашка",
+                    Color = "#ffffff",
+                    Slug = "romashka",
+                })));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+        Assert.Equal(0, await testScope.Database.Organizations.CountAsyncEF());
+    }
+
+    [Fact]
     public async Task UpdateOrganization_ShouldReturn400_WhenNewSlugBreaksRule()
     {
         using var testScope = host.CreateTestScope();

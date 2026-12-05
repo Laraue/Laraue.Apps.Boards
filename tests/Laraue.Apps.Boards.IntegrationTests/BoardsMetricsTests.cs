@@ -150,7 +150,7 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         var userId = await testScope.CreateUser();
 
         await testScope.Services.GetRequiredService<ICoreOrganizationsService>()
-            .Create(userId, "metrics-org", "Metrics org", "#4774d4", CancellationToken.None);
+            .Create(userId, "metrics-org", "Metrics org", "#4774d4", "MET", CancellationToken.None);
 
         var metrics = await ScrapeAsync(host.CreateClient());
 

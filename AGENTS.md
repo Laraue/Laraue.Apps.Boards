@@ -57,7 +57,8 @@ sequential number; with the space key it forms the `IssueKey` shown everywhere (
 undeletable `IsDefault` epic (the backlog). Spaces have no default one (BRD-293): the first space of a new organization is
 a regular one, which can be renamed, moved and deleted like any other. Sign-up names it "My tasks" (`TSK`) with the
 "Getting started" board (`OnboardingWorkspace`); a team organization's is named after the organization, keyed by
-`SpaceKey.FromName` ("Acme Studio" → `ACM`, "Ромашка" → `ROM`) (BRD-398). A key is three Latin letters (`SpaceKey`,
+`SpaceKey.Suggest` - the name's first three Latin letters ("Acme Studio" → `ACM`) - or, when it has fewer
+("Ромашка"), by the `SpaceKey` the create request must then give (BRD-398). A key is three Latin letters (`SpaceKey`,
 `[SpaceKey]` on create and rename): the bot matches issue keys by Latin letters only.
 
 `Epic.Status` (New/Active/Done) is derived from the epic's active issues and never set by hand (BRD-323): New with none

@@ -171,6 +171,12 @@ public class OrganizationsService(
         if (!OrganizationSlug.IsValid(request.Slug))
             throw new BadRequestException(nameof(CreateOrganizationRequest.Slug), ErrorMessages.InvalidOrganizationSlug);
 
+        var spaceKey = request.SpaceKey?.ToUpperInvariant()
+            ?? SpaceKey.Suggest(request.Name)
+            ?? throw new BadRequestException(
+                nameof(CreateOrganizationRequest.SpaceKey),
+                string.Format(ErrorMessages.SpaceKeyRequired, SpaceKey.Length));
+
         try
         {
             await usageLimitService.EnsureCanCreateOrganizationAsync(request.UserId, cancellationToken);
@@ -185,6 +191,7 @@ public class OrganizationsService(
             request.Slug,
             request.Name,
             request.Color,
+            spaceKey,
             cancellationToken);
     }
 
@@ -362,6 +369,13 @@ public record CreateOrganizationRequest
     [MaxLength(7)]
     [MinLength(7)]
     public required string Color { get; set; }
+
+    /// <summary>
+    /// The key of the organization's first space. Taken from the name when omitted, which needs three Latin letters
+    /// in it (<see cref="Services.SpaceKey.Suggest"/>); otherwise required.
+    /// </summary>
+    [SpaceKey]
+    public string? SpaceKey { get; set; }
 }
 
 public record GetOrganizationsRequest

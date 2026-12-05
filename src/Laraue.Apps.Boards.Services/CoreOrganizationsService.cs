@@ -18,11 +18,15 @@ namespace Laraue.Apps.Boards.Services;
 
 public interface ICoreOrganizationsService
 {
+    /// <summary>
+    /// Creates a team organization whose first space is named after it, with the given key.
+    /// </summary>
     Task<CreateOrganizationResponse> Create(
         Guid ownerId,
         string slug,
         string name,
         string color,
+        string spaceKey,
         CancellationToken cancellationToken);
     
     Task Update(
@@ -147,6 +151,7 @@ public class CoreOrganizationsService(
         string slug,
         string name,
         string color,
+        string spaceKey,
         CancellationToken cancellationToken)
     {
         var ownerProfile = await GetNewMemberProfileAsync(ownerId, cancellationToken);
@@ -165,7 +170,7 @@ public class CoreOrganizationsService(
         // read as the team's (ACM-1 for "Acme Studio") rather than DEF-1.
         var space = entity.Spaces!.Single();
         space.Name = name;
-        space.Key = SpaceKey.FromName(name);
+        space.Key = spaceKey;
         entity.SetupCompletedAt = timestamp;
 
         context.Organizations.Add(entity);
