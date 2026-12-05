@@ -95,7 +95,7 @@ public static class OnboardingWorkspace
 
         // Where forwarded messages land, linked from the Telegram hint. The organization's slug can change later, but
         // the hints are for the first days.
-        var backlogPath = $"/organizations/{organization.Slug}-{organization.SlugPostfix}/spaces/{SpaceKey}/backlog";
+        var backlogPath = WebAppPaths.SpaceBacklog(organization.Slug, organization.SlugPostfix, SpaceKey);
 
         var cards = new[]
         {
