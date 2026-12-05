@@ -39,6 +39,9 @@ Lets a program (e.g. Claude via a remote MCP connector) act as an organization m
   version/auth header: embedded as `ServerManifest` and served by `GET /mcp/server-card` (URL from
   `ServerCard:PublicMcpUrl`). Bump the version there - major for breaking tool changes (2.0.0 renames, 3.0.0 comment
   split).
+- The server has no resources. `resources/list` and `resources/templates/list` still answer with empty lists (so it
+  declares the `resources` capability), because clients such as Codex call them regardless and the SDK logs each refused
+  call as a failed request (BRD-406).
 - Tests call `IssueMcpService` directly against the test DB (`IssueMcpServiceTests.cs`); `IssueTools` is untested like
   a thin controller, except `get_attachment`, which builds the content block itself (`ImageContentBlock.FromBytes` -
   `Data` is base64-encoded bytes; raw bytes send broken base64, BRD-229). To see exactly what a client receives (errors,
