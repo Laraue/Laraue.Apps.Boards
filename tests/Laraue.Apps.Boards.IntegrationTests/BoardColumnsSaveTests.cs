@@ -202,31 +202,6 @@ public class BoardColumnsSaveTests(WebApiTestHost host) : IClassFixture<WebApiTe
     }
 
     [Fact]
-    public async Task UpdateEpic_ShouldCancelOpenAgentRun_WhenColumnWithHandedOffIssueIsRemoved()
-    {
-        using var testScope = host.CreateTestScope();
-        var ownerId = await testScope.CreateUser();
-        var organization = await InitializeAsync(testScope, ownerId);
-        var sprint = Sprint(organization);
-        var run = new IssueAgentRun
-        {
-            IssueId = DoingIssueId(sprint),
-            State = AgentRunState.Ready,
-            CreatedAt = DateTime.UtcNow,
-            CreatedByUserId = ownerId,
-        };
-        testScope.Database.IssueAgentRuns.Add(run);
-        await testScope.Database.SaveChangesAsync();
-
-        await RemoveDoingColumnAsync(organization.Id, ownerId, sprint);
-
-        var storedRun = await testScope.Database.IssueAgentRuns
-            .AsNoTracking()
-            .SingleAsync(x => x.Id == run.Id);
-        Assert.Equal(AgentRunState.Cancelled, storedRun.State);
-    }
-
-    [Fact]
     public async Task UpdateEpic_ShouldKeepEarlierIssueDeletion_WhenIssueWasDeletedBeforeItsColumn()
     {
         using var testScope = host.CreateTestScope();

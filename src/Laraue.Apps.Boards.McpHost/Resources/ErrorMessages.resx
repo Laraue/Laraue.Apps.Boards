@@ -54,16 +54,4 @@
     <data name="UserNotBelongsToOrganization" xml:space="preserve">
         <value>User: {0} does not exist or does not belong to organization</value>
     </data>
-    <data name="AgentRunHandOffOnlyAssignee" xml:space="preserve">
-        <value>Issue: {0} can be handed to the agent only by its assignee</value>
-    </data>
-    <data name="AgentRunClaimOnlyAssignee" xml:space="preserve">
-        <value>Agent run: {0} can be claimed only by the runner of its issue's assignee</value>
-    </data>
-    <data name="AgentRunStartOnlyAssignee" xml:space="preserve">
-        <value>Issue: {0} can be worked on by the agent only for its assignee</value>
-    </data>
-    <data name="AgentRunOnlyAgentRunner" xml:space="preserve">
-        <value>Agent runs are claimed, started and finished only by an agent runner (lba), with the key it got from agent sign-in. Working on an issue in a chat is not an agent run: edit the issue, change its status and comment without one.</value>
-    </data>
 </root>

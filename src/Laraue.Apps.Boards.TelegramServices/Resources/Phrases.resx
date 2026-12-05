@@ -309,9 +309,6 @@ Confirmation: {2}</value>
     <data name="InsufficientTokenBalance" xml:space="preserve">
         <value>Not enough tokens left for AI summarization - try /save with a title instead to save without it, e.g. /save Fix login bug.</value>
     </data>
-    <data name="IssueLockedByAgentRun" xml:space="preserve">
-        <value>This card is handed to the agent and can't be changed until the run is finished or cancelled.</value>
-    </data>
     <data name="IssuePreviewSourceFooter" xml:space="preserve">
         <value>💬 {0} · {1} · {2:yyyy-MM-dd HH:mm} UTC</value>
     </data>

@@ -225,7 +225,7 @@ public class CoreStatusService(
 
     /// <summary>
     /// Soft-deletes the statuses and their active issues the way an epic delete does
-    /// (<see cref="ICoreIssuesService.DeleteInStatuses"/>): a history entry per issue, open agent runs cancelled,
+    /// (<see cref="ICoreIssuesService.DeleteInStatuses"/>): a history entry per issue,
     /// issues deleted earlier left as they were. The caller recalculates the epic's status.
     /// </summary>
     private async Task DeleteWithIssues(

@@ -167,28 +167,5 @@ namespace Laraue.Apps.Boards.McpHost.Resources {
             }
         }
         
-        internal static string AgentRunHandOffOnlyAssignee {
-            get {
-                return ResourceManager.GetString("AgentRunHandOffOnlyAssignee", resourceCulture);
-            }
-        }
-        
-        internal static string AgentRunClaimOnlyAssignee {
-            get {
-                return ResourceManager.GetString("AgentRunClaimOnlyAssignee", resourceCulture);
-            }
-        }
-
-        internal static string AgentRunStartOnlyAssignee {
-            get {
-                return ResourceManager.GetString("AgentRunStartOnlyAssignee", resourceCulture);
-            }
-        }
-
-        internal static string AgentRunOnlyAgentRunner {
-            get {
-                return ResourceManager.GetString("AgentRunOnlyAgentRunner", resourceCulture);
-            }
-        }
     }
 }

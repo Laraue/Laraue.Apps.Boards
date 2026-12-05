@@ -11,49 +11,11 @@ public record OrganizationHistoryItem
     public required UserDetails Owner { get; set; }
     public required string? ApiKeyName { get; set; }
 
-    /// <summary>
-    /// Agent when the change was made with a key issued by agent sign-in, so it reads as the agent's on behalf of
-    /// <see cref="Owner"/>; User otherwise (in the app, or with a key made by hand).
-    /// </summary>
-    public required AuthorKind AuthorKind { get; set; }
-
-    /// <summary>
-    /// The agent's client and machine, set when <see cref="AuthorKind"/> is Agent.
-    /// </summary>
-    public required AgentDetails? Agent { get; set; }
-
     public required HistoryItemChange[] Changes { get; set; }
     public required LogEntityType EntityType { get; set; }
     public required LogAction Action { get; set; }
     public required string? IssueKey { get; set; }
     public required string? IssueTitle { get; set; }
-}
-
-/// <summary>
-/// Who an action reads as: the person, or an agent acting for them.
-/// </summary>
-public enum AuthorKind
-{
-    User,
-    Agent,
-}
-
-/// <summary>
-/// An agent signed in with agent sign-in: its own name (e.g. "Claude Code agent") and the machine it runs on.
-/// </summary>
-public record AgentDetails
-{
-    public required string ClientName { get; init; }
-    public required string MachineName { get; init; }
-}
-
-/// <summary>
-/// The API key a comment was written through, and the agent behind it when the key came from agent sign-in.
-/// </summary>
-public record CommentApiKey
-{
-    public required string Name { get; init; }
-    public required AgentDetails? Agent { get; init; }
 }
 
 [JsonDerivedType(typeof(IssueHistoryContentChange), "content")]
@@ -64,7 +26,6 @@ public record CommentApiKey
 [JsonDerivedType(typeof(IssueHistoryAttachmentChange), "attachment")]
 [JsonDerivedType(typeof(IssueHistoryEpicChange), "epic")]
 [JsonDerivedType(typeof(IssueHistorySpaceChange), "space")]
-[JsonDerivedType(typeof(IssueHistoryAgentRunChange), "agentRun")]
 [JsonDerivedType(typeof(IssueHistoryLinkChange), "link")]
 public abstract record HistoryItemChange
 {
@@ -137,17 +98,6 @@ public record IssueHistorySpaceChange : HistoryItemChange
     public required string? OldSpaceColor { get; set; }
     public required string? NewSpaceName { get; set; }
     public required string? NewSpaceColor { get; set; }
-}
-
-/// <summary>
-/// An agent run of the issue changed state (BRD-305) - <see cref="OldState"/> is null when the run was created
-/// (the issue was handed to the agent).
-/// </summary>
-public record IssueHistoryAgentRunChange : HistoryItemChange
-{
-    public required long RunId { get; set; }
-    public required AgentRunState? OldState { get; set; }
-    public required AgentRunState NewState { get; set; }
 }
 
 /// <summary>

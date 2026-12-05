@@ -33,10 +33,10 @@ public interface IOrganizationHistoryReader
 
     /// <summary>
     /// The API key each of <paramref name="commentIds"/> was written through (e.g. an agent's), from the comment's
-    /// create entry - what the history shows as "via API key ...", with the agent when the key came from agent
-    /// sign-in. One query for a page of comments; a comment written in the app has no entry in the result.
+    /// create entry - what the history shows as "via API key ...". One query for a page of comments; a comment written
+    /// in the app has no entry in the result.
     /// </summary>
-    Task<Dictionary<long, CommentApiKey>> GetCommentApiKeys(
+    Task<Dictionary<long, string>> GetCommentApiKeyNames(
         IReadOnlyCollection<long> commentIds,
         CancellationToken ct);
 }
@@ -75,7 +75,6 @@ public class OrganizationHistoryReader(
                 EntityType = x.EntityType,
                 Action = x.Action,
                 OwnerId = x.OwnerId,
-                ApiKeyId = x.ApiKeyId,
                 ApiKeyName = x.ApiKey!.Name,
             })
             .ShortPaginateEFAsync(pagination, ct);
@@ -83,11 +82,6 @@ public class OrganizationHistoryReader(
         var changes = await MapHistoryChanges(
             organizationId,
             await GetLogItems(updatesData.Data, ct),
-            ct);
-
-        var agents = await GetAgents(
-            updatesData.Data
-                .Select(x => x.ApiKeyId),
             ct);
 
         var issueTitle = await context.Issues
@@ -100,8 +94,6 @@ public class OrganizationHistoryReader(
             CreatedAt = x.CreatedAt,
             Owner = new UserDetails { UserId = x.OwnerId },
             ApiKeyName = x.ApiKeyName,
-            AuthorKind = GetAgent(agents, x.ApiKeyId) is null ? AuthorKind.User : AuthorKind.Agent,
-            Agent = GetAgent(agents, x.ApiKeyId),
             Changes = changes[x.Id],
             EntityType = x.EntityType,
             Action = x.Action,
@@ -151,7 +143,6 @@ public class OrganizationHistoryReader(
                 EntityType = x.EntityType,
                 Action = x.Action,
                 OwnerId = x.OwnerId,
-                ApiKeyId = x.ApiKeyId,
                 ApiKeyName = x.ApiKey!.Name,
             })
             .ShortPaginateEFAsync(query.Pagination, ct);
@@ -159,11 +150,6 @@ public class OrganizationHistoryReader(
         var changes = await MapHistoryChanges(
             query.OrganizationId,
             await GetLogItems(updatesData.Data, ct),
-            ct);
-
-        var agents = await GetAgents(
-            updatesData.Data
-                .Select(x => x.ApiKeyId),
             ct);
 
         var issueInfoByLogId = await MapIssueInfoByLogId(
@@ -175,8 +161,6 @@ public class OrganizationHistoryReader(
             CreatedAt = x.CreatedAt,
             Owner = new UserDetails { UserId = x.OwnerId },
             ApiKeyName = x.ApiKeyName,
-            AuthorKind = GetAgent(agents, x.ApiKeyId) is null ? AuthorKind.User : AuthorKind.Agent,
-            Agent = GetAgent(agents, x.ApiKeyId),
             Changes = changes[x.Id],
             EntityType = x.EntityType,
             Action = x.Action,
@@ -193,11 +177,11 @@ public class OrganizationHistoryReader(
         return result;
     }
 
-    public async Task<Dictionary<long, CommentApiKey>> GetCommentApiKeys(
+    public Task<Dictionary<long, string>> GetCommentApiKeyNames(
         IReadOnlyCollection<long> commentIds,
         CancellationToken ct)
     {
-        var keys = await context.OrganizationLogs
+        return context.OrganizationLogs
             .Where(l => l.EntityType == LogEntityType.Comment
                 && l.Action == LogAction.Create
                 && l.ApiKeyId != null
@@ -205,24 +189,14 @@ public class OrganizationHistoryReader(
             .Select(l => new
             {
                 CommentId = l.EntityId!.Value,
-                l.ApiKeyId,
                 l.ApiKey!.Name,
             })
-            .ToArrayAsyncEF(ct);
-
-        var agents = await GetAgents(
-            keys
-                .Select(x => x.ApiKeyId),
-            ct);
-
-        return keys.ToDictionary(
-            x => x.CommentId,
-            x => new CommentApiKey { Name = x.Name, Agent = GetAgent(agents, x.ApiKeyId) });
+            .ToDictionaryAsyncEF(x => x.CommentId, x => x.Name, ct);
     }
 
     /// <summary>
-    /// The page's history entries without their changes - loaded by <see cref="GetLogItems"/> - and agents - by
-    /// <see cref="GetAgents"/>, so each is one flat query.
+    /// The page's history entries without their changes - loaded by <see cref="GetLogItems"/>, so each is one
+    /// flat query.
     /// </summary>
     private sealed record HistoryLogRow
     {
@@ -232,7 +206,6 @@ public class OrganizationHistoryReader(
         public required LogEntityType EntityType { get; init; }
         public required LogAction Action { get; init; }
         public required Guid OwnerId { get; init; }
-        public required Guid? ApiKeyId { get; init; }
         public required string? ApiKeyName { get; init; }
     }
 
@@ -260,41 +233,6 @@ public class OrganizationHistoryReader(
         return logIds.ToDictionary(
             id => id,
             id => itemsByLogId.GetValueOrDefault(id) ?? []);
-    }
-
-    /// <summary>
-    /// The agent behind each of <paramref name="apiKeyIds"/> issued by agent sign-in; other keys aren't in the result.
-    /// </summary>
-    private async Task<Dictionary<Guid, AgentDetails>> GetAgents(
-        IEnumerable<Guid?> apiKeyIds,
-        CancellationToken ct)
-    {
-        var keyIds = apiKeyIds
-            .OfType<Guid>()
-            .Distinct()
-            .ToArray();
-
-        if (keyIds.Length == 0)
-            return [];
-
-        var agents = await context.AgentSignInRequests
-            .Where(r => keyIds.Contains(r.ApiKeyId!.Value))
-            .Select(r => new
-            {
-                ApiKeyId = r.ApiKeyId!.Value,
-                Agent = new AgentDetails { ClientName = r.ClientName, MachineName = r.MachineName },
-            })
-            .ToArrayAsyncEF(ct);
-
-        // One sign-in issues one key; DistinctBy only guards the dictionary.
-        return agents
-            .DistinctBy(x => x.ApiKeyId)
-            .ToDictionary(x => x.ApiKeyId, x => x.Agent);
-    }
-
-    private static AgentDetails? GetAgent(Dictionary<Guid, AgentDetails> agents, Guid? apiKeyId)
-    {
-        return apiKeyId is { } id ? agents.GetValueOrDefault(id) : null;
     }
 
     private sealed record IssueInfo(string Key, string Title);
@@ -511,12 +449,6 @@ public class OrganizationHistoryReader(
                 NewSpaceColor = item.NewValueId is not null ? spacesColors[item.NewValueId] : null,
                 OldSpaceName = item.OldDisplayValue,
                 OldSpaceColor = item.OldValueId is not null ? spacesColors[item.OldValueId] : null,
-            },
-            PropertyType.AgentRun => new IssueHistoryAgentRunChange
-            {
-                RunId = long.Parse(item.ParentId!),
-                OldState = item.OldValueId is not null ? (AgentRunState)int.Parse(item.OldValueId) : null,
-                NewState = (AgentRunState)int.Parse(item.NewValueId!),
             },
             PropertyType.IssueLink => new IssueHistoryLinkChange
             {

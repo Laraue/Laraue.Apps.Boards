@@ -32,7 +32,6 @@ public static class WebApplicationBuilderExtensions
                 .AddAiContentSummarizer()
                 .AddFeedbackClient()
                 .AddStorageClient();
-            builder.AddValidatedOptions<AgentSignInOptions>(nameof(AgentSignInOptions));
             // OAuth for MCP clients (BRD-362): the client allowlist and the server's own addresses share one section.
             builder.AddOAuthClientMetadataFetcher();
             builder.AddValidatedOptions<OAuthServerOptions>("OAuth");
@@ -98,9 +97,7 @@ public static class WebApplicationBuilderExtensions
                 .AddScoped<IBillingService, BillingService>()
                 .AddScoped<IMovementService, MovementService>()
                 .AddScoped<IApiKeysService, ApiKeysService>()
-                .AddScoped<IAgentSignInService, AgentSignInService>()
                 .AddScoped<IOAuthService, OAuthService>()
-                .AddScoped<IAgentRunsService, AgentRunsService>()
                 .AddScoped<IUserFeedbackService, UserFeedbackService>();
 
             builder.Services

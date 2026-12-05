@@ -13,7 +13,7 @@ namespace Laraue.Apps.Boards.Services.OAuth;
 /// OAuth authorization code + PKCE for MCP clients (<see cref="OAuthAuthorizationRequest"/>, BRD-362): the authorize
 /// endpoint starts a request, a person allows or denies it on the consent page, and the client exchanges the code for
 /// its token - a new <see cref="ApiKey"/>. Every state change is one conditional <c>UPDATE ... WHERE State =
-/// expected</c>, like <see cref="CoreAgentSignInService"/>, so a request is decided once and its code redeemed once.
+/// expected</c>, so a request is decided once and its code redeemed once.
 /// The protocol checks of the authorize request (client document, redirect URI, PKCE method, resource) are the
 /// caller's; this service checks what only the stored request can tell - the code, its client, redirect URI, resource
 /// and PKCE verifier. No permission checks, like every core service: the caller checks that the person may allow it

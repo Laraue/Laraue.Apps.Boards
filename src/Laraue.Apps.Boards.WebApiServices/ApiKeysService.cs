@@ -23,12 +23,6 @@ public interface IApiKeysService
     Task<ShortPaginatedResult<ApiKeyDto>> GetAll(GetApiKeysRequest request, CancellationToken cancellationToken);
 
     Task Revoke(RevokeApiKeyRequest request, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Whether the user has an unrevoked API key in the organization - what their agent runner signs in with, so
-    /// without one nothing could pick up an issue they hand to the agent.
-    /// </summary>
-    Task<bool> HasActiveApiKey(OrganizationAuthData authData, CancellationToken cancellationToken);
 }
 
 public class ApiKeysService(
@@ -82,16 +76,6 @@ public class ApiKeysService(
             throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "ApiKey", request.Id));
         }
     }
-
-    public Task<bool> HasActiveApiKey(OrganizationAuthData authData, CancellationToken cancellationToken)
-    {
-        return context.ApiKeys
-            .AnyAsync(
-                x => x.OrganizationId == authData.OrganizationId
-                    && x.CreatedByUserId == authData.UserId
-                    && x.RevokedAt == null,
-                cancellationToken);
-    }
 }
 
 public record ApiKeyRequest
@@ -136,7 +120,7 @@ public record GetApiKeysRequest : ApiKeyRequest, IPaginatedRequest
     public required PaginationData Pagination { get; set; }
 
     /// <summary>
-    /// Also list revoked keys. Off by default: revoked keys pile up (e.g. one per agent sign-in that replaced a key) and
+    /// Also list revoked keys. Off by default: revoked keys pile up (e.g. one per replaced key) and
     /// can't be used again anyway.
     /// </summary>
     public bool IncludeRevoked { get; set; }

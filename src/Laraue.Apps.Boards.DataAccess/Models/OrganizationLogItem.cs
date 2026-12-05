@@ -45,11 +45,7 @@ public enum PropertyType
     Space,
     Title,
 
-    /// <summary>
-    /// An agent run of the issue changed state (<see cref="IssueAgentRun"/>): <see cref="OrganizationLogItem.ParentId"/>
-    /// is the run id, the value ids/display values the old and new <c>AgentRunState</c> (number/name).
-    /// </summary>
-    AgentRun = 8,
+    // 8 was agent runs (removed in BRD-381): don't reuse it.
 
     /// <summary>
     /// A link to another issue was added or removed (<see cref="IssueLink"/>). Written to both issues:

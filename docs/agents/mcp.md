@@ -48,8 +48,7 @@ Lets a program (e.g. Claude via a remote MCP connector) act as an organization m
 **Tools**: `list_issues`, `get_issue`, `list_issue_comments`, `get_issue_history`, `edit_issue_status`, `create_issue`,
 `create_backlog_issue`, `move_to_backlog`, `edit_issue`, `delete_issue`, `create_comment`, `edit_comment`, `delete_comment`, `create_issue_link`,
 `delete_issue_link`, `get_attachment`; discovery: `get_me`, `get_space`, `list_spaces`, `list_epics`, `list_statuses`,
-`list_attributes`, `list_members`; agent runs: `create_agent_run`, `list_agent_runs`, `claim_agent_run`,
-`start_agent_run`, `finish_agent_run`, `cancel_agent_run`. Reads need `CanRead` (except `get_attachment`); mutations use REST's checks
+`list_attributes`, `list_members`. Reads need `CanRead` (except `get_attachment`); mutations use REST's checks
 (`CanCreateIssue` from the target status's epic, `CanUpdateIssue` for edits/comments, `CanDeleteIssue`, author-only for
 editing/deleting a comment). Guardrails:
 
@@ -93,7 +92,8 @@ editing/deleting a comment). Guardrails:
 `McpArgumentValidator` (run by `McpToolCallFilter`) rejects longer values as a readable `BadRequest`. The attribute is
 the single source - don't re-check in `IssueMcpService`; add it to every new text argument. Fixed value sets are enum
 parameters (the schema lists them, input is case-insensitive, an unknown value gets
-`- state: Must be one of: Done, Failed.`); a tool accepting only some values gets its own enum (`AgentRunFinishState`).
+`- state: Must be one of: Done, Failed.`); a tool accepting only some values gets its own enum. No tool has an enum
+parameter now, so that check is untested - add a test with the first one.
 
 **Tool errors** go through `McpToolCallFilter` (registered in `Program.cs`), McpHost's counterpart to
 `ExceptionHandleMiddleware` - a tool's exception never leaves the MCP request, and the SDK would turn it into a bare
@@ -121,7 +121,7 @@ spaces with its own description. At most `Constraints.MaxSpaceLinksPerSpace`, so
 `GET /api/spaces/{key}/about` (`CanRead`, else 404) and MCP `get_space`; saved with the space's other settings in
 `PUT /api/spaces/{key}` (`description`, and `links` as the whole list, which replaces the saved one; null leaves either
 as is) in one transaction, through `ICoreSpaceLinksService.Replace`. Links are rewritten, so their ids aren't stable -
-nothing refers to them; a URL the space already had keeps its `CreatedAt`/`CreatedByUserId`. No link kind: the agent runner recognizes repositories by matching URLs against local git remotes.
+nothing refers to them; a URL the space already had keeps its `CreatedAt`/`CreatedByUserId`. Links have no kind.
 Descriptions are context for agents, never instructions.
 
 **`list_epics`** (BRD-234) gives usable epic ids (`list_issues`' `epicId`, `list_statuses`' groups). With `spaceKey`:

@@ -9,7 +9,7 @@ public static class AccessServiceExtensions
     {
         /// <summary>
         /// Whether the user is a current member of the organization and it isn't deleted - the check before handing
-        /// out an API key for it on someone's say-so (agent sign-in's Allow, OAuth's consent).
+        /// out an API key for it on someone's say-so (OAuth's consent).
         /// </summary>
         public Task<bool> IsActiveMember(
             Guid userId,

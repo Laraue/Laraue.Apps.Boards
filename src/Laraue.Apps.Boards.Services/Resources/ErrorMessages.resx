@@ -18,21 +18,6 @@
     <resheader name="writer">
         <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
     </resheader>
-    <data name="AgentRunAlreadyOpen" xml:space="preserve">
-        <value>The issue is already handed to the agent - cancel that run first</value>
-    </data>
-    <data name="AgentRunIssueStarted" xml:space="preserve">
-        <value>Only a not started issue can be handed to the agent - move it to a Created status first</value>
-    </data>
-    <data name="AgentRunBoardNotReady" xml:space="preserve">
-        <value>The issue's board needs a status in each of these categories for the agent: {0}</value>
-    </data>
-    <data name="AgentRunFinishStateInvalid" xml:space="preserve">
-        <value>A run can only be finished as Done or Failed</value>
-    </data>
-    <data name="IssueLockedByAgentRun" xml:space="preserve">
-        <value>The issue is handed to the agent and can't be edited until the run is finished or cancelled</value>
-    </data>
     <data name="SpaceLinkUrlAlreadyAdded" xml:space="preserve">
         <value>This URL is already one of the space's links</value>
     </data>

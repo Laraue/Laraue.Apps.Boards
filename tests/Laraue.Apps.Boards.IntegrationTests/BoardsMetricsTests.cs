@@ -309,7 +309,6 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         Assert.Equal("1", Created("1d", "mcp"));
         Assert.Equal("3", Created("30d", "web"));
         Assert.Equal("0", Created("30d", "telegram"));
-        Assert.Equal("0", Created("30d", "agent"));
     }
 
     [Fact]

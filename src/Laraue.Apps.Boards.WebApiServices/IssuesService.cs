@@ -128,7 +128,6 @@ public class IssuesService(
     IIssueLinksReader issueLinksReader,
     IIssueSourceReader issueSourceReader,
     IOrganizationHistoryReader organizationHistoryReader,
-    IAgentRunsService agentRunsService,
     IAttributeSettingsReader attributeSettingsReader,
     IBacklogStatusReader backlogStatusReader,
     ILogger<IssuesService> logger)
@@ -177,7 +176,6 @@ public class IssuesService(
             .ToArray();
         
         await EnrichAttributes(projected, cancellationToken);
-        await EnrichAgentRuns(projected, cancellationToken);
         await EnrichBlocked(request.AuthData, projected, cancellationToken);
 
         return new BatchResult<IssueListDto>
@@ -280,7 +278,6 @@ public class IssuesService(
             .ToList();
         
         await EnrichAttributes(allData, cancellationToken);
-        await EnrichAgentRuns(allData, cancellationToken);
         await EnrichBlocked(request.AuthData, allData, cancellationToken);
 
         return result.ToArray();
@@ -747,7 +744,6 @@ public class IssuesService(
 
         var mapped = temporaryResult.MapTo(Map);
         await EnrichAttributes(mapped.Data, ct);
-        await EnrichAgentRuns(mapped.Data, ct);
         await EnrichBlocked(request.AuthData, mapped.Data, ct);
         
         var result = await MapToSearchDtos(request.AuthData, mapped.Data, ct);
@@ -804,14 +800,6 @@ public class IssuesService(
 
         var media = await GetAttachments(result.Id, cancellationToken);
 
-        var latestAgentRun = await context.IssueAgentRuns
-            .Where(r => r.IssueId == issueId)
-            .OrderByDescending(r => r.Id)
-            .SelectAgentRunDto()
-            .FirstOrDefaultAsyncEF(cancellationToken);
-
-        var agentHandOff = await agentRunsService.GetHandOff(request.AuthData, issueId, issueAccessLevels, cancellationToken);
-
         var issue = new IssueDetailDto
         {
             Id = result.Id,
@@ -842,8 +830,6 @@ public class IssuesService(
             SpaceName = result.SpaceName,
             SpaceColor = result.SpaceColor,
             Attachments = media,
-            LatestAgentRun = latestAgentRun,
-            AgentHandOff = agentHandOff,
             Links = await issueLinksReader.GetLinks(
                 issueId,
                 await GetReadableSpaceIds(request.AuthData, cancellationToken),
@@ -1131,7 +1117,7 @@ public class IssuesService(
             .ToLookup(x => x.CommentId, x => x.Attachment);
 
         // Written through an API key (e.g. by an agent): one query for the page.
-        var apiKeys = await organizationHistoryReader.GetCommentApiKeys(
+        var apiKeys = await organizationHistoryReader.GetCommentApiKeyNames(
             commentIds,
             ct);
 
@@ -1143,9 +1129,7 @@ public class IssuesService(
             UpdatedAt = item.UpdatedAt,
             CanModify = item.CanModify,
             Owner = new UserDetails { UserId = item.OwnerId },
-            ApiKeyName = apiKeys.GetValueOrDefault(item.Id)?.Name,
-            AuthorKind = apiKeys.GetValueOrDefault(item.Id)?.Agent is null ? AuthorKind.User : AuthorKind.Agent,
-            Agent = apiKeys.GetValueOrDefault(item.Id)?.Agent,
+            ApiKeyName = apiKeys.GetValueOrDefault(item.Id),
             Attachments = attachments[item.Id].ToList(),
         });
 
@@ -1271,7 +1255,6 @@ public class IssuesService(
                 Time = element.Time,
                 AssigneeInitial = element.AssigneeInitial,
                 Attributes = element.Attributes,
-                LatestAgentRun = element.LatestAgentRun,
                 CreatedVia = element.CreatedVia,
                 CreatedByApiKeyName = element.CreatedByApiKeyName,
                 CanEdit = spacesWithAllowedUpdate.Contains(element.SpaceKey),
@@ -1413,25 +1396,6 @@ public class IssuesService(
         var result = await GetIssuesAttributeValues([issueId], cancellationToken);
 
         return result.GetValueOrDefault(issueId, new Dictionary<long, string>());
-    }
-
-    /// <summary>
-    /// Sets each issue's latest agent run (BRD-305) - what the card's agent badge shows.
-    /// </summary>
-    private async Task EnrichAgentRuns(IList<IssueListDto> elements, CancellationToken ct)
-    {
-        var ids = elements.Select(x => x.Id).ToArray();
-        if (ids.Length == 0)
-            return;
-
-        var latestRuns = await context.IssueAgentRuns
-            .Where(r => ids.Contains(r.IssueId))
-            .Where(r => !context.IssueAgentRuns.Any(o => o.IssueId == r.IssueId && o.Id > r.Id))
-            .Select(r => new { r.IssueId, Run = new IssueAgentRunShortDto { Id = r.Id, State = r.State } })
-            .ToDictionaryAsyncEF(x => x.IssueId, x => x.Run, ct);
-
-        foreach (var element in elements)
-            element.LatestAgentRun = latestRuns.GetValueOrDefault(element.Id);
     }
 
     private async Task EnrichBlocked(
@@ -1608,7 +1572,6 @@ public class IssuesService(
             // Filled in afterwards, for the whole page at once.
             Attributes = [],
             IsBlocked = false,
-            LatestAgentRun = null,
         };
     }
     
@@ -2036,7 +1999,7 @@ public record IssueListDto
     public required IssueCreatedVia CreatedVia { get; set; }
 
     /// <summary>
-    /// The API key it was created with, for Mcp and Agent ("{client} ({machine})" for an agent's key); null otherwise.
+    /// The API key it was created with, for Mcp; null otherwise.
     /// </summary>
     public required string? CreatedByApiKeyName { get; set; }
 
@@ -2044,17 +2007,6 @@ public record IssueListDto
     /// Some issue the caller can read blocks this one and isn't in a Completed status yet.
     /// </summary>
     public required bool IsBlocked { get; set; }
-
-    /// <summary>
-    /// The issue's most recent agent run, null when it was never handed to the agent.
-    /// </summary>
-    public required IssueAgentRunShortDto? LatestAgentRun { get; set; }
-}
-
-public record IssueAgentRunShortDto
-{
-    public required long Id { get; set; }
-    public required AgentRunState State { get; set; }
 }
 
 public record IssueListAttributeDto
@@ -2320,20 +2272,9 @@ public class IssueDetailDto
     public required IssueCreatedVia CreatedVia { get; set; }
 
     /// <summary>
-    /// The API key it was created with, for Mcp and Agent ("{client} ({machine})" for an agent's key); null otherwise.
+    /// The API key it was created with, for Mcp; null otherwise.
     /// </summary>
     public required string? CreatedByApiKeyName { get; set; }
-
-    /// <summary>
-    /// The issue's most recent agent run, null when it was never handed to the agent.
-    /// </summary>
-    public required AgentRunDto? LatestAgentRun { get; set; }
-
-    /// <summary>
-    /// Whether the caller can hand the issue to the agent now, and what stands in the way if not - decided by the
-    /// backend, so the page only shows it.
-    /// </summary>
-    public required AgentHandOffDto AgentHandOff { get; set; }
 }
 
 public record CommentDto
@@ -2350,17 +2291,6 @@ public record CommentDto
     /// The API key the comment was written through (e.g. an agent's), null when it was written in the app.
     /// </summary>
     public required string? ApiKeyName { get; set; }
-
-    /// <summary>
-    /// Agent when the comment was written with a key issued by agent sign-in, so it reads as the agent's on behalf of
-    /// <see cref="Owner"/>; User otherwise.
-    /// </summary>
-    public required AuthorKind AuthorKind { get; set; }
-
-    /// <summary>
-    /// The agent's client and machine, set when <see cref="AuthorKind"/> is Agent.
-    /// </summary>
-    public required AgentDetails? Agent { get; set; }
 }
 
 public record IssueAssigneeDetails : UserDetails

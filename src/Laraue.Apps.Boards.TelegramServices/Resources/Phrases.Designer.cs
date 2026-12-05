@@ -855,12 +855,6 @@ namespace Laraue.Apps.Boards.TelegramServices.Resources {
             }
         }
         
-        internal static string IssueLockedByAgentRun {
-            get {
-                return ResourceManager.GetString("IssueLockedByAgentRun", resourceCulture);
-            }
-        }
-        
         internal static string IssuePreviewSourceFooter {
             get {
                 return ResourceManager.GetString("IssuePreviewSourceFooter", resourceCulture);

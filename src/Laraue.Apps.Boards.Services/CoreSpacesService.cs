@@ -27,7 +27,7 @@ public interface ICoreSpacesService
     
     /// <summary>
     /// Soft-deletes the space with its epics, statuses and issues; the issues get a delete entry in their history
-    /// and their open agent runs are cancelled (<see cref="ICoreIssuesService.DeleteInStatuses"/>).
+    /// (<see cref="ICoreIssuesService.DeleteInStatuses"/>).
     /// </summary>
     Task Delete(
         long id,

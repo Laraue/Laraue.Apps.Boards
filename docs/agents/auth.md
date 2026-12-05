@@ -51,28 +51,12 @@ returned value for its funnel.
   `BoardsMetrics:KnownSignUpSources` (WebApiHost `appsettings.json`), `other` or `direct` (none) - raw values from
   links can't be labels.
 
-## Agent sign-in and OAuth
-
-**Agent sign-in** (BRD-309, `AgentSignInRequest`, `ICoreAgentSignInService`, `AgentSignInService`/
-`AgentSignInController`, `/api/agent-sign-in`) - how `boards-agent setup` gets an API key without copying one:
-
-- The runner starts a sign-in (anonymous) and polls `POST /api/agent-sign-in/token` with its secret device code (stored
-  only as a SHA-256 via `SecretHash`, like `ApiKey.KeyHash`). The person opens the web app's Allow page
-  (`AgentSignInOptions.AgentLoginPagePath`) by the short user code, picks an organization and allows or denies
-  (`AuthSchemas.User`, since the organization is chosen there; non-member → 404).
-- The first poll after Allow creates the key `<clientName> (<machine>)` (e.g. `Claude Code agent (dev-laptop)`) and
-  returns it once; the raw key is never stored. The client sends its own name (`clientName`) - nothing is tied to one
-  agent. One key = one organization.
-- Signing in again revokes nothing by name: the runner sends the key it held (`replacesApiKey`, proof of possession),
-  and only that key is revoked, only if it's the approving user's key in the same organization.
-- Refusals (pending, slow down, denied, expired) are a 200 with `AgentSignInPollOutcome`, like `AccountLinkOutcome`.
-- Shaped like the OAuth device grant, but not OAuth. Like "OAuth for MCP clients", it's a way to hand out an
-  organization-scoped Boards key; a general sign-in server (Boards as an identity provider for other apps) still
-  belongs in Laraue.Apps.Identity.
+## OAuth
 
 **OAuth for MCP clients** (BRD-362, `OAuthAuthorizationRequest`, `ICoreOAuthAuthorizationService`, `OAuthService`/
 `OAuthController`, `/api/oauth`) - how Claude and ChatGPT connect from their connector directories, which don't accept
-a pasted key. Authorization code + PKCE S256 for public clients only, hand-written (no OAuth library: Duende charges per
+a pasted key. It only hands out an organization-scoped Boards key; a general sign-in server (Boards as an identity
+provider for other apps) belongs in Laraue.Apps.Identity. Authorization code + PKCE S256 for public clients only, hand-written (no OAuth library: Duende charges per
 dynamically registered client, and both would bring token tables next to `ApiKey`).
 
 - **Discovery**: a refused `/mcp` request gets `401` + `WWW-Authenticate: Bearer resource_metadata=...` from the SDK's
@@ -95,16 +79,16 @@ dynamically registered client, and both would bring token tables next to `ApiKey
   request is saved and the browser goes to the consent page with `?request=<id>`.
 - **Consent** (`/api/oauth/requests/{id}`, get/approve/deny, `AuthSchemas.User`): laraue-boards' `/oauth/consent` page
   shows the client name and the host its `client_id` is on, and the user picks an organization (non-member → 404, the
-  same `IAccessService.IsActiveMember` as agent sign-in). Approve stores the code's hash and returns `redirectUrl` (the
+  checked by `IAccessService.IsActiveMember`). Approve stores the code's hash and returns `redirectUrl` (the
   client's redirect URI with `code`, `state`, `iss`); deny returns it with `access_denied`.
 - **Token** (`POST /api/oauth/token`, form-encoded, anonymous): checks the code, `client_id`, `redirect_uri`, `resource`
   (if sent) and the PKCE verifier, and returns `{"access_token": "<api key>", "token_type": "Bearer"}` - a new
   `ApiKey` named `<client_name> (<client_id host>)`, e.g. `ChatGPT (chatgpt.com)`, no expiry, no refresh token. So the
   API keys page, history (`ApiKeyName`, `Actor`), `LastSeenAt` and live permission checks work unchanged; issues it
-  creates are `CreatedVia.Mcp` (only agent sign-in keys are `Agent`). Errors are OAuth's (`invalid_grant`, ...) with 400,
+  creates are `CreatedVia.Mcp`. Errors are OAuth's (`invalid_grant`, ...) with 400,
   never our exception format. Connecting the same web client again for the same user and organization revokes its
   previous key; a native one (loopback redirect URI, e.g. Claude Code) connects once per machine under one client id, so
   its earlier keys stay. A code used twice revokes the key it issued, so the token request commits even on
   `invalid_grant`.
-- Same state machine as agent sign-in: Pending -> Approved/Denied -> Completed, each step one conditional `UPDATE`,
+- State machine: Pending -> Approved/Denied -> Completed, each step one conditional `UPDATE`,
   10 minutes from start to token.

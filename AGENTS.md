@@ -23,9 +23,9 @@ a section by name (see "Uploaded files") may point into one of them.
 |---|---|---|
 | [telegram.md](docs/agents/telegram.md) | the bot: chat linking, saving messages, inline search, replies | Chat linking, saving and search; Title and description of a card from Telegram; Bot welcome; Bot tips |
 | [mcp.md](docs/agents/mcp.md) | `Boards.McpHost`, MCP tools, API keys, space description and links | API keys and MCP access |
-| [agent-runs.md](docs/agents/agent-runs.md) | agent runs, hand-off, `CreatedVia`, agent authors | Issue origin and agent runs |
+| [issue-origin.md](docs/agents/issue-origin.md) | `CreatedVia`, the API key behind an issue, comment or change | Issue origin |
 | [files.md](docs/agents/files.md) | attachments, uploads, storage quota, file serving | Attachments (types, "Uploaded files") |
-| [auth.md](docs/agents/auth.md) | JWTs, sign-up, last seen, agent sign-in, OAuth | Session tokens; Last seen; Sign-up source; Agent sign-in and OAuth ("OAuth for MCP clients") |
+| [auth.md](docs/agents/auth.md) | JWTs, sign-up, last seen, OAuth | Session tokens; Last seen; Sign-up source; OAuth ("OAuth for MCP clients") |
 | [external-services.md](docs/agents/external-services.md) | Identity, Billing, Feedback, Storage clients, local mocks, account linking, Google and password sign-in, AI summarization | External services; AI content summarization |
 | [metrics.md](docs/agents/metrics.md) | counters, gauges, funnel, `/_metrics` | Metrics |
 

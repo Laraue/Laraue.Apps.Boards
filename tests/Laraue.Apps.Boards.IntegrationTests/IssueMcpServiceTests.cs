@@ -61,7 +61,6 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
             new IssueSourceReader(testScope.Database, new MemberProfileReader(testScope.Database)),
             testScope.Services.GetRequiredService<ICoreIssueLinksService>(),
             new MemberProfileReader(testScope.Database),
-            AgentRunMcpServiceTests.CreateAgentRunMcpService(testScope.Services),
             testScope.Services.GetRequiredService<IAttributeSettingsReader>(),
             new BacklogStatusReader(testScope.Database));
     }

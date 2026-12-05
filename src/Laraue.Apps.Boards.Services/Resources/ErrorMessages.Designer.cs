@@ -45,36 +45,6 @@ namespace Laraue.Apps.Boards.Services.Resources {
             }
         }
         
-        internal static string AgentRunAlreadyOpen {
-            get {
-                return ResourceManager.GetString("AgentRunAlreadyOpen", resourceCulture);
-            }
-        }
-        
-        internal static string AgentRunIssueStarted {
-            get {
-                return ResourceManager.GetString("AgentRunIssueStarted", resourceCulture);
-            }
-        }
-        
-        internal static string AgentRunBoardNotReady {
-            get {
-                return ResourceManager.GetString("AgentRunBoardNotReady", resourceCulture);
-            }
-        }
-        
-        internal static string AgentRunFinishStateInvalid {
-            get {
-                return ResourceManager.GetString("AgentRunFinishStateInvalid", resourceCulture);
-            }
-        }
-        
-        internal static string IssueLockedByAgentRun {
-            get {
-                return ResourceManager.GetString("IssueLockedByAgentRun", resourceCulture);
-            }
-        }
-        
         internal static string SpaceLinkUrlAlreadyAdded {
             get {
                 return ResourceManager.GetString("SpaceLinkUrlAlreadyAdded", resourceCulture);

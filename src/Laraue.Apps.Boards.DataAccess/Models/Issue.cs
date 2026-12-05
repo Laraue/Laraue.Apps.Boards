@@ -72,7 +72,7 @@ public class Issue
     public IssueCreatedVia CreatedVia { get; set; }
 
     /// <summary>
-    /// The API key the issue was created with (<see cref="IssueCreatedVia.Mcp"/> or <see cref="IssueCreatedVia.Agent"/>),
+    /// The API key the issue was created with (<see cref="IssueCreatedVia.Mcp"/>),
     /// so lists can name it without reading history. Null for other issues, or when the key was deleted.
     /// </summary>
     public Guid? CreatedByApiKeyId { get; set; }
@@ -92,5 +92,4 @@ public class Issue
     public List<IssueAttributeDateTimeValue>? DateTimeAttributes { get; set; }
     public List<IssueAttachment>? IssueAttachments { get; set; }
     public List<IssueComment>? IssueComments { get; set; }
-    public List<IssueAgentRun>? AgentRuns { get; set; }
 }

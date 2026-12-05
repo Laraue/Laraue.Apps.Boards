@@ -40,7 +40,7 @@ public class IssueCreatedViaTests(WebApiTestHost host) : IClassFixture<WebApiTes
     }
 
     [Fact]
-    public async Task CreateIssue_ShouldSetCreatedViaMcpWithKeyName_WhenCreatedWithHandMadeKey()
+    public async Task CreateIssue_ShouldSetCreatedViaMcpWithKeyName_WhenCreatedWithApiKey()
     {
         using var testScope = host.CreateTestScope();
         var userId = await testScope.CreateUser();
@@ -61,48 +61,6 @@ public class IssueCreatedViaTests(WebApiTestHost host) : IClassFixture<WebApiTes
             CancellationToken.None);
 
         await AssertCreatedVia(organization.Id, userId, status.Id, issueKey, IssueCreatedVia.Mcp, "My laptop");
-    }
-
-    [Fact]
-    public async Task CreateIssue_ShouldSetCreatedViaAgentWithKeyName_WhenCreatedWithAgentSignInKey()
-    {
-        using var testScope = host.CreateTestScope();
-        var userId = await testScope.CreateUser();
-        var organization = await testScope.InitializeOrganization(userId);
-        var status = organization.GetStatus(0, 0, 0);
-
-        var key = await testScope.Services.GetRequiredService<ICoreApiKeysService>()
-            .CreateAsync(organization.Id, userId, "Claude Code agent (dev-laptop)", CancellationToken.None);
-        testScope.Database.Add(new AgentSignInRequest
-        {
-            DeviceCodeHash = Guid.NewGuid().ToString("N"),
-            UserCode = Guid.NewGuid().ToString("N")[..9],
-            ClientName = "Claude Code agent",
-            MachineName = "dev-laptop",
-            State = AgentSignInState.Completed,
-            UserId = userId,
-            OrganizationId = organization.Id,
-            ApiKeyId = key.Id,
-        });
-        await testScope.Database.SaveChangesAsync();
-
-        var issueKey = await IssueMcpServiceTests.CreateIssueMcpService(testScope).CreateBacklogIssue(
-            IssueMcpServiceTests.AuthDataFor(organization.Id, userId, key.Id),
-            "From the agent",
-            "Title",
-            organization.GetSpace(0).Key,
-            null,
-            null,
-            null,
-            CancellationToken.None);
-
-        await AssertCreatedVia(
-            organization.Id,
-            userId,
-            status.Id,
-            issueKey,
-            IssueCreatedVia.Agent,
-            "Claude Code agent (dev-laptop)");
     }
 
     private async Task AssertCreatedVia(
