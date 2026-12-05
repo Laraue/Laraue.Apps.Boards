@@ -63,12 +63,6 @@
     <data name="OwnerAccessCannotBeRevoked" xml:space="preserve">
         <value>Owner access can't be revoked</value>
     </data>
-    <data name="OnlyOrganizationOwnerCanSetUp" xml:space="preserve">
-        <value>Only the organization owner can set up the organization.</value>
-    </data>
-    <data name="OrganizationAlreadySetUp" xml:space="preserve">
-        <value>The organization is already set up</value>
-    </data>
     <data name="UserNotFoundInOrganization" xml:space="preserve">
         <value>User is not found in organization</value>
     </data>
@@ -179,5 +173,11 @@
     </data>
     <data name="InvalidHttpUrl" xml:space="preserve">
         <value>The {0} field is not a valid http or https URL.</value>
+    </data>
+    <data name="SpaceKeyRequired" xml:space="preserve">
+        <value>The name has fewer than {0} Latin letters, so the space key can't be taken from it: give {0} Latin letters (A-Z).</value>
+    </data>
+    <data name="InvalidSpaceKey" xml:space="preserve">
+        <value>The {0} field must be {1} Latin letters (A-Z).</value>
     </data>
 </root>

@@ -49,7 +49,6 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         Assert.Contains(SeriesLines(metrics, "boards_organizations_created_total"), line => line.Contains("type=\"personal\""));
         Assert.NotEmpty(SeriesLines(metrics, "boards_issues_completed_total"));
         Assert.NotEmpty(SeriesLines(metrics, "boards_issues_deleted_total"));
-        Assert.Contains(SeriesLines(metrics, "boards_organization_setups_completed_total"), line => line.Contains("demo_data=\"added\""));
     }
 
     [Fact]
@@ -151,7 +150,7 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         var userId = await testScope.CreateUser();
 
         await testScope.Services.GetRequiredService<ICoreOrganizationsService>()
-            .Create(userId, "metrics-org", "Metrics org", "#4774d4", CancellationToken.None);
+            .Create(userId, "metrics-org", "Metrics org", "#4774d4", "MET", CancellationToken.None);
 
         var metrics = await ScrapeAsync(host.CreateClient());
 
@@ -476,15 +475,15 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         var skippedOrganization = await testScope.InitializeOrganization(skippedId);
         var noSetupId = await testScope.CreateUser();
 
-        var organizations = testScope.Services.GetRequiredService<ICoreOrganizationsService>();
+        // Finished the setup window before BRD-398 removed it.
         foreach (var (organizationId, demoDataAdded) in new[] { (addedOrganization.Id, true), (skippedOrganization.Id, false) })
         {
             await testScope.Database.Organizations
                 .Where(x => x.Id == organizationId)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(x => x.CreatedAt, now.AddDays(-3))
-                    .SetProperty(x => x.SetupCompletedAt, (DateTime?)null));
-            Assert.True(await organizations.CompleteSetup(organizationId, demoDataAdded, CancellationToken.None));
+                    .SetProperty(x => x.SetupCompletedAt, now.AddDays(-2))
+                    .SetProperty(x => x.SetupDemoDataAdded, demoDataAdded));
         }
 
         await CreateIssueAsync(testScope, skippedOrganization, new Actor(skippedId));

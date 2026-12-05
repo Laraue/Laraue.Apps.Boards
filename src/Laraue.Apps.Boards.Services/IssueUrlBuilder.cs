@@ -28,7 +28,6 @@ public class IssueUrlBuilder(IOptions<WebAppOptions> options) : IIssueUrlBuilder
 {
     public string Build(string organizationSlug, string organizationSlugPostfix, IssueKey key)
     {
-        var orgKey = $"{organizationSlug}-{organizationSlugPostfix}";
-        return $"{options.Value.Url}/organizations/{orgKey}/issues/{key}";
+        return options.Value.Url + WebAppPaths.Issue(organizationSlug, organizationSlugPostfix, key);
     }
 }

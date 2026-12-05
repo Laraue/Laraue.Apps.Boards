@@ -75,4 +75,29 @@ public class UserOnboardingControllerTests(WebApiTestHost host) : IClassFixture<
         Assert.Equal(OnboardingStatus.Dismissed, response.Status);
         Assert.Single(await testScope.Database.UserOnboardings.ToListAsyncEF());
     }
+
+    [Fact]
+    public async Task SetStatus_StoresEachTourApart_WhenUserFinishesTheAdminTour()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+
+        await _controller
+            .WithUserAuthorization(userId)
+            .Execute(x => x.SetStatus(
+                OnboardingId.AdminV1,
+                new SetOnboardingStatusRequest { Status = OnboardingStatus.Completed },
+                default));
+
+        var admin = await _controller
+            .WithUserAuthorization(userId)
+            .Execute(x => x.GetStatus(OnboardingId.AdminV1, default));
+        var basics = await _controller
+            .WithUserAuthorization(userId)
+            .Execute(x => x.GetStatus(OnboardingId.BasicsV1, default));
+
+        // The other tours run when their own capability shows up.
+        Assert.Equal(OnboardingStatus.Completed, admin?.Status);
+        Assert.Null(basics?.Status);
+    }
 }

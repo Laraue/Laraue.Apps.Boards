@@ -1,5 +1,7 @@
 ﻿using Laraue.Apps.Boards.DataAccess;
+using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.DataAccess.Models;
+using Laraue.Apps.Boards.Services.Onboarding;
 using Laraue.Apps.Boards.Services.Metrics;
 using Laraue.Apps.Boards.Services.Identity;
 using Laraue.Apps.Boards.Services.Members;
@@ -26,9 +28,12 @@ public interface ICoreUserService
     /// personal organization and personal Telegram chat) for a Telegram account seen for
     /// the first time, or returns the existing user's id. Must be called within a transaction.
     /// </summary>
+    /// <param name="signUpVia">Whether the account is being created by signing in on the web (or in the Mini App) or
+    /// by writing to the bot: stored on the user and decides the Telegram hint card (BRD-398).</param>
     Task<Guid> CreateIfTelegramIdNotExists(
         TelegramUserProfile profile,
         NewUserIdentity identity,
+        SignUpVia signUpVia,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -134,6 +139,7 @@ public class CoreUserService(
     public async Task<Guid> CreateIfTelegramIdNotExists(
         TelegramUserProfile profile,
         NewUserIdentity identity,
+        SignUpVia signUpVia,
         CancellationToken cancellationToken)
     {
         context.Database.EnsureTransactionStarted();
@@ -147,6 +153,7 @@ public class CoreUserService(
             CreatedAt = timestamp,
             GlobalUserId = identity.GlobalUserId,
             SignUpSource = identity.SignUpSource,
+            SignUpVia = signUpVia,
         };
         
         var insertedCount = await context.Users
@@ -165,16 +172,16 @@ public class CoreUserService(
                 .FirstAsyncEF(cancellationToken);
         }
 
-        var workspace = AddPersonalWorkspace(
+        // The chat's destination is a plain id with no navigation, so the workspace is saved first to get it. Both
+        // writes are in the caller's transaction.
+        var workspace = await CreatePersonalWorkspace(
             user.Id,
             OrganizationDefaults.GetPersonalOrganizationSlug(profile.UserName),
             profile.LanguageCode,
+            signUpVia == SignUpVia.Bot ? TelegramHintVariant.SignedUpViaBot : TelegramHintVariant.TelegramConnected,
             timestamp,
-            identity.Profile);
-
-        // The chat's destination is a plain id with no navigation, so the workspace is saved first to get it. Both
-        // writes are in the caller's transaction.
-        await context.SaveChangesAsync(cancellationToken);
+            identity.Profile,
+            cancellationToken);
 
         context.LinkedTelegramChats.Add(new LinkedTelegramChat
         {
@@ -228,6 +235,7 @@ public class CoreUserService(
             CreatedAt = timestamp,
             GlobalUserId = identity.GlobalUserId,
             SignUpSource = identity.SignUpSource,
+            SignUpVia = SignUpVia.Web,
         };
 
         var insertedCount = await context.Users
@@ -246,14 +254,14 @@ public class CoreUserService(
                 .FirstAsyncEF(cancellationToken);
         }
 
-        AddPersonalWorkspace(
+        await CreatePersonalWorkspace(
             user.Id,
             OrganizationDefaults.GetPersonalOrganizationSlug(emailLocalPart),
             profile.LanguageCode,
+            TelegramHintVariant.ConnectTelegram,
             timestamp,
-            identity.Profile);
-
-        await context.SaveChangesAsync(cancellationToken);
+            identity.Profile,
+            cancellationToken);
 
         metrics.RecordOrganizationCreated(OrganizationType.Personal);
 
@@ -301,17 +309,18 @@ public class CoreUserService(
             CreatedAt = timestamp,
             GlobalUserId = identity.GlobalUserId,
             SignUpSource = identity.SignUpSource,
+            SignUpVia = SignUpVia.Web,
         };
         context.Users.Add(user);
 
-        AddPersonalWorkspace(
+        await CreatePersonalWorkspace(
             user.Id,
             OrganizationDefaults.GetPersonalOrganizationSlug(GetEmailLocalPart(email)),
             languageCode: null,
+            TelegramHintVariant.ConnectTelegram,
             timestamp,
-            identity.Profile);
-
-        await context.SaveChangesAsync(cancellationToken);
+            identity.Profile,
+            cancellationToken);
 
         metrics.RecordOrganizationCreated(OrganizationType.Personal);
 
@@ -522,7 +531,12 @@ public class CoreUserService(
             .Select(x => x.TelegramId)
             .FirstAsyncEF(cancellationToken);
 
-        return await context.Issues.AnyAsync(x => x.OwnerId == userId || x.AssigneeId == userId, cancellationToken)
+        // The "Getting started" board and its hint cards come with every account (BRD-398), so they aren't data: a
+        // board is one when it holds a hint card. Whatever the user did with them - a move, a comment - is in history
+        // and still counts.
+        return await context.Issues.AnyAsync(
+                x => (x.OwnerId == userId || x.AssigneeId == userId) && x.CreatedVia != IssueCreatedVia.Onboarding,
+                cancellationToken)
             || await context.IssueComments.AnyAsync(x => x.OwnerId == userId, cancellationToken)
             || await context.OrganizationLogs.AnyAsync(x => x.OwnerId == userId, cancellationToken)
             || await context.OrganizationUsers.AnyAsync(
@@ -532,9 +546,14 @@ public class CoreUserService(
             || await context.Spaces.CountAsync(
                 x => x.Organization!.OwnerId == userId, cancellationToken) > 1
             || await context.Epics.AnyAsync(
-                x => x.Space!.Organization!.OwnerId == userId && !x.IsDefault, cancellationToken)
+                x => x.Space!.Organization!.OwnerId == userId
+                    && !x.IsDefault
+                    && !x.Statuses!.Any(s => s.Issues!.Any(i => i.CreatedVia == IssueCreatedVia.Onboarding)),
+                cancellationToken)
             || await context.Statuses.CountAsync(
-                x => x.Epic!.Space!.Organization!.OwnerId == userId, cancellationToken) > 1
+                x => x.Epic!.Space!.Organization!.OwnerId == userId
+                    && !x.Epic.Statuses!.Any(s => s.Issues!.Any(i => i.CreatedVia == IssueCreatedVia.Onboarding)),
+                cancellationToken) > 1
             || await context.Attributes.AnyAsync(x => x.Organization!.OwnerId == userId, cancellationToken)
             || await context.OrganizationUsers.AnyAsync(
                 x => x.Organization!.OwnerId == userId && x.UserId != userId, cancellationToken)
@@ -588,16 +607,19 @@ public class CoreUserService(
     private sealed record PersonalStatus(long OrganizationId, long StatusId);
 
     /// <summary>
-    /// Adds (without saving) what every newly registered user gets regardless of how they signed
-    /// in: a personal organization, named in the sign-in method's language. Returns the personal
-    /// organization's default status.
+    /// Creates (and saves, in the caller's transaction) what every newly registered user gets regardless of how
+    /// they signed in: a personal organization named in the sign-in method's language, with the "Getting started"
+    /// board and its hint cards in place of the setup window (BRD-398, <see cref="OnboardingWorkspace"/>). Returns
+    /// the personal organization's default status.
     /// </summary>
-    private PersonalWorkspace AddPersonalWorkspace(
+    private async Task<PersonalWorkspace> CreatePersonalWorkspace(
         Guid userId,
         string slug,
         string? languageCode,
+        TelegramHintVariant telegramHint,
         DateTime timestamp,
-        MemberProfile ownerProfile)
+        MemberProfile ownerProfile,
+        CancellationToken cancellationToken)
     {
         var organization = OrganizationDefaults.GetNewOrganizationEntity(
             userId,
@@ -608,9 +630,22 @@ public class CoreUserService(
             isPersonal: true,
             ownerProfile);
 
-        context.Organizations.Add(organization);
+        // Nothing is left to set up: the board does what the setup window did.
+        organization.SetupCompletedAt = timestamp;
 
-        return new PersonalWorkspace(organization, organization.Spaces!.Single().Epics!.Single().Statuses!.Single());
+        var space = organization.Spaces!.Single();
+        var defaultStatus = space.Epics!.Single().Statuses!.Single();
+        var onboarding = OnboardingWorkspace.AddTo(organization, userId, languageCode, telegramHint, timestamp);
+
+        context.Organizations.Add(organization);
+        context.IssueOnboardingHints.AddRange(onboarding.Hints);
+        await context.SaveChangesAsync(cancellationToken);
+
+        // The space's issue numbers continue after the cards' (SpaceCounterService upserts this row).
+        context.SpaceCounters.Add(new SpaceCounter { SpaceId = space.Id, LastNumber = onboarding.IssueCount });
+        await context.SaveChangesAsync(cancellationToken);
+
+        return new PersonalWorkspace(organization, defaultStatus);
     }
 
     /// <param name="DefaultStatus">Where the personal chat saves: the default space's backlog.</param>

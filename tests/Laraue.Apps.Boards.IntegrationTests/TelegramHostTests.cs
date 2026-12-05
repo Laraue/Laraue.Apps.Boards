@@ -876,7 +876,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
 
         await host.SendUpdateAsync(new Update
         {
@@ -898,9 +898,41 @@ public class TelegramHostTests : TelegramIntegrationTest
         var button = Assert.Single(Assert.Single(markup.InlineKeyboard));
         Assert.Equal("🔗 Open issue", button.Text);
 
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("Hello world", issue.Title);
         Assert.Null(issue.Content);
+    }
+
+    [Fact]
+    public async Task FirstMessage_ShouldSignUpWithTelegramHintDone_WhenSenderIsNew()
+    {
+        using var host = GetTelegramTestHost();
+        var testScope = host.CreateTestScope();
+
+        await host.SendUpdateAsync(new Update
+        {
+            Message = new Message
+            {
+                From = DefaultUser,
+                Id = 1,
+                Text = "Buy milk",
+                Chat = new Chat { Id = DefaultUser.Id, Type = ChatType.Private },
+            }
+        });
+
+        var db = testScope.Database;
+        var user = await db.Users.AsNoTracking().SingleAsync(x => x.TelegramId == DefaultUser.Id);
+        Assert.Equal(SignUpVia.Bot, user.SignUpVia);
+
+        // The user already does what the Telegram hint teaches (BRD-398), so it's created done.
+        var telegramCardCategory = await db.IssueOnboardingHints
+            .Where(x => x.Hint == OnboardingHint.Telegram && x.Issue!.OwnerId == user.Id)
+            .Select(x => x.Issue!.Status!.Category)
+            .SingleAsync();
+        Assert.Equal(StatusCategory.Completed, telegramCardCategory);
+
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Equal("Buy milk", issue.Title);
     }
 
     [Fact]
@@ -954,7 +986,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("Original text", issue.Content);
         Assert.Equal("My own title", issue.Title);
         Assert.True(issue.IsTitleSetExplicitly);
@@ -1007,7 +1039,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         });
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         // No AI: the title is the first sentence and the text after it is saved as written.
         Assert.Equal("It fails on the second attempt\nNeed logs please", issue.Content);
         Assert.Equal("## Fix login retry", issue.Title);
@@ -1116,7 +1148,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         });
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("Screenshot of the bug", issue.Title);
         Assert.Null(issue.Content);
         Assert.NotEmpty(await db.IssueAttachments.ToListAsyncLinqToDB());
@@ -1161,7 +1193,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         });
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("- Login notes, tidied", issue.Content);
         Assert.Equal("My own title", issue.Title);
         Assert.True(issue.IsTitleSetExplicitly);
@@ -1219,7 +1251,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("Original text", issue.Content);
         Assert.Equal("My title", issue.Title);
     }
@@ -1409,7 +1441,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
 
         // Reply to the SECOND photo, not the first - content must still come from the first
         // message, since that's where Telegram albums put the caption.
@@ -1425,7 +1457,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
 
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("Album caption", issue.Title);
         Assert.Null(issue.Content);
 
@@ -1511,7 +1543,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -1625,7 +1657,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Original text", issue.Title);
         Assert.Null(issue.Content);
 
@@ -1642,7 +1674,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
 
-        issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Original text", issue.Title);
         Assert.Null(issue.Content);
 
@@ -1662,7 +1694,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
 
-        issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Edited text", issue.Title);
         Assert.Null(issue.Content);
     }
@@ -1712,7 +1744,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var db = scope.GetDatabaseContext();
         var message = Assert.Single(await db.TelegramMessages.ToListAsyncLinqToDB());
         Assert.Equal("please /save this later", message.Text);
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -1760,7 +1792,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -1804,7 +1836,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -1886,7 +1918,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
 
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("Hello from the supergroup", issue.Title);
         Assert.Null(issue.Content);
     }
@@ -1936,7 +1968,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -1997,7 +2029,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -2058,7 +2090,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -2115,7 +2147,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -2183,7 +2215,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("- Login fails on retry\n- Add logging", issue.Content);
         Assert.Equal("Fix login bug", issue.Title);
         Assert.False(issue.IsTitleSetExplicitly);
@@ -2245,7 +2277,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -2308,7 +2340,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -2371,7 +2403,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -2640,7 +2672,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -2662,7 +2694,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
         
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Test message", issue.Title);
         Assert.Null(issue.Content);
         
@@ -2677,7 +2709,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
         
-        issue = Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        issue = Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
         Assert.Equal("Edited Test message", issue.Title);
         Assert.Null(issue.Content);
     }
@@ -2699,7 +2731,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         });
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("[Sim] Magti", issue.Title);
         Assert.Null(issue.Content);
     }
@@ -2721,7 +2753,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         });
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Buy a SIM", issue.Title);
         Assert.Equal("Magti has the best coverage.", issue.Content);
     }
@@ -2743,7 +2775,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         });
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Buy a SIM", issue.Title);
         Assert.Equal("Magti or Silknet", issue.Content);
 
@@ -2758,7 +2790,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
 
-        issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Buy two SIMs", issue.Title);
         Assert.Equal("Magti or Silknet", issue.Content);
     }
@@ -2780,7 +2812,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         });
 
         var db = host.CreateScope().GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         await db.Issues
             .Where(x => x.Id == issue.Id)
             .ExecuteUpdateAsync(x => x
@@ -2799,7 +2831,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         });
 
         // The renamed title doesn't come from the text, so the text is kept whole.
-        issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Georgian SIM", issue.Title);
         Assert.Equal("Buy a SIM\nMagti or Silknet", issue.Content);
     }
@@ -2822,7 +2854,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         db.IssueAgentRuns.Add(new IssueAgentRun
         {
             IssueId = issue.Id,
@@ -2843,7 +2875,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
 
-        issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Test message", issue.Title);
         Assert.Null(issue.Content);
         var reply = host.Requests().OfType<SendMessageRequest>().Last();
@@ -2870,7 +2902,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
 
         await host.SendUpdateAsync(new Update
         {
@@ -2919,7 +2951,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
 
         // Same content, but the edit now attaches a photo - only the attachment should be logged.
         await host.SendUpdateAsync(new Update
@@ -2983,7 +3015,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
         
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Null(issue.Content);
         Assert.StartsWith("image-", issue.Title);
         
@@ -3025,7 +3057,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
         
-        issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Null(issue.Content);
         Assert.Equal("Caption", issue.Title);
         
@@ -3126,7 +3158,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
         
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Null(issue.Content);
         
         var telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
@@ -3233,7 +3265,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var db = scope.GetDatabaseContext();
         
         // One group should be merged into one issue
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Caption1", issue.Title);
         Assert.Null(issue.Content);
         
@@ -3369,7 +3401,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("report.pdf", issue.Title);
         Assert.Null(issue.Content);
 
@@ -3410,7 +3442,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Meeting notes", issue.Title);
         Assert.Null(issue.Content);
 
@@ -3443,7 +3475,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Empty(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
     }
 
@@ -3474,7 +3506,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -3560,7 +3592,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Spec v2", issue.Title);
         Assert.Null(issue.Content);
         Assert.Single(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
@@ -3588,7 +3620,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Installer for the client", issue.Title);
         Assert.Null(issue.Content);
         Assert.Empty(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
@@ -3645,7 +3677,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             },
         });
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Spec", issue.Title);
         Assert.Null(issue.Content);
         Assert.Empty(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
@@ -3685,7 +3717,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("Contract and notes", issue.Title);
         Assert.Null(issue.Content);
 
@@ -3746,7 +3778,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var db = scope.GetDatabaseContext();
 
         // One card for the album, on its first message, so later members join it instead of making their own.
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         var firstMessage = await db.TelegramMessages.AsNoTracking().SingleAsync(x => x.ExternalMessageId == 1);
         Assert.Equal(firstMessage.Id, issue.TelegramMessageId);
         Assert.Equal("readme.md", issue.Title);
@@ -3809,7 +3841,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
 
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("report.pdf", issue.Title);
         var issueAttachment = Assert.Single(await db.IssueAttachments.AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal(issue.Id, issueAttachment.IssueId);
@@ -3874,7 +3906,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal("New installer", issue.Title);
         Assert.Null(issue.Content);
         Assert.Empty(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
@@ -3934,7 +3966,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -4872,7 +4904,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
 
-        Assert.Empty(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Empty(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -4950,7 +4982,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        Assert.Single(await db.Issues.ToListAsyncLinqToDB());
+        Assert.Single(await db.UserIssues().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -5367,7 +5399,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
 
         // /delete only prompts for confirmation - it must not delete anything by itself.
         await host.SendUpdateAsync(new Update
@@ -5392,7 +5424,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Equal("🗑 Delete", confirmButton.Text);
         Assert.Equal($"/delete/confirm/{issue.Id}", confirmButton.CallbackData);
 
-        Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
     }
 
     [Fact]
@@ -5561,7 +5593,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
 
         await host.SendUpdateAsync(new Update
         {
@@ -5593,7 +5625,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         var editRequest = host.Requests().Single<EditMessageTextRequest>();
         Assert.Equal("🗑 Card deleted.", editRequest.Text);
 
-        var deletedIssue = Assert.Single(await db.Issues.AsNoTracking().Where(x => x.Id == issue.Id).ToListAsyncLinqToDB());
+        var deletedIssue = Assert.Single(await db.UserIssues().AsNoTracking().Where(x => x.Id == issue.Id).ToListAsyncLinqToDB());
         Assert.NotNull(deletedIssue.DeletedAt);
     }
 
@@ -5634,7 +5666,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var scope = host.CreateScope();
         var db = scope.GetDatabaseContext();
-        var issue = Assert.Single(await db.Issues.AsNoTracking().ToListAsyncLinqToDB());
+        var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
 
         await host.SendUpdateAsync(new Update
         {
@@ -5665,6 +5697,6 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
 
-        Assert.Single(await db.Issues.AsNoTracking().Where(x => x.Id == issue.Id).ToListAsyncLinqToDB());
+        Assert.Single(await db.UserIssues().AsNoTracking().Where(x => x.Id == issue.Id).ToListAsyncLinqToDB());
     }
 }

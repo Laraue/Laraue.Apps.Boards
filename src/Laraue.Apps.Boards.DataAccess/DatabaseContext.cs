@@ -52,6 +52,7 @@ public class DatabaseContext : DbContext, IUpdatesQueueDbContext, IInterceptorsD
     public DbSet<ApiKey> ApiKeys { get; init; }
     public DbSet<IssueAgentRun> IssueAgentRuns { get; init; }
     public DbSet<IssueLink> IssueLinks { get; init; }
+    public DbSet<IssueOnboardingHint> IssueOnboardingHints { get; init; }
     public DbSet<AgentSignInRequest> AgentSignInRequests { get; init; }
     public DbSet<OAuthAuthorizationRequest> OAuthAuthorizationRequests { get; init; }
     public DbSet<SpaceLink> SpaceLinks { get; init; }
@@ -254,6 +255,17 @@ public class DatabaseContext : DbContext, IUpdatesQueueDbContext, IInterceptorsD
         modelBuilder.Entity<UserOnboarding>(entity =>
         {
             entity.HasKey(x => new { x.UserId, x.OnboardingId });
+        });
+
+        modelBuilder.Entity<IssueOnboardingHint>(entity =>
+        {
+            // At most one hint per issue; the key also serves the metrics' join from the issue.
+            entity.HasKey(x => x.IssueId);
+            entity.Property(x => x.IssueId).ValueGeneratedNever();
+            entity.HasOne(x => x.Issue)
+                .WithOne()
+                .HasForeignKey<IssueOnboardingHint>(x => x.IssueId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UserBotMessage>(entity =>

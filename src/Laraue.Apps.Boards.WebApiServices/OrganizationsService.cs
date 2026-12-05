@@ -28,7 +28,11 @@ public interface IOrganizationsService
         CreateOrganizationRequest request,
         CancellationToken cancellationToken);
 
-    Task Join(
+    /// <summary>
+    /// Adds the user to the organization the code belongs to and returns it, so the web app can open it. A new
+    /// member has no permissions until an admin gives them (BRD-398).
+    /// </summary>
+    Task<JoinOrganizationResponse> Join(
         JoinOrganizationRequest request,
         CancellationToken cancellationToken);
 
@@ -50,14 +54,6 @@ public interface IOrganizationsService
 
     Task UpdateMemberProfile(
         UpdateMemberProfileRequest request,
-        CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Completes the organization setup window (BRD-293) so it isn't shown again. The web app renames the space and
-    /// adds the demo data with the regular space, epic and issue endpoints first.
-    /// </summary>
-    Task CompleteSetup(
-        CompleteOrganizationSetupRequest request,
         CancellationToken cancellationToken);
 }
 
@@ -123,8 +119,8 @@ public class OrganizationsService(
                         Initials = x.Initials,
                         Color = x.Color,
                     },
-                    // Set below, for the owner of an organization that isn't set up.
-                    Setup = null,
+                    // Set below, while the user's hint board is waiting for them.
+                    OnboardingBoard = null,
                 })
                 .FirstOrThrowNotFoundEFAsync($"Organization: {request.AuthData.OrganizationId} is not found", cancellationToken));
 
@@ -133,15 +129,53 @@ public class OrganizationsService(
             request.AuthData.UserId,
             cancellationToken);
 
-        organization.Setup = await GetSetup(request.AuthData, cancellationToken);
+        organization.OnboardingBoard = await GetOnboardingBoard(request.AuthData, cancellationToken);
 
         return organization;
+    }
+
+    /// <summary>
+    /// The "Getting started" board sign-up made for the user (BRD-398), while it's in this organization and they
+    /// haven't created an issue of their own here: the web app opens it instead of the space page until then.
+    /// </summary>
+    private async Task<OnboardingBoardDto?> GetOnboardingBoard(
+        OrganizationAuthData authData,
+        CancellationToken cancellationToken)
+    {
+        var hasOwnIssues = await context.ActiveIssues()
+            .Where(x => x.OwnerId == authData.UserId)
+            .Where(x => x.CreatedVia != IssueCreatedVia.Onboarding)
+            .Where(x => x.Status!.Epic!.Space!.OrganizationId == authData.OrganizationId)
+            .AnyAsyncEF(cancellationToken);
+
+        if (hasOwnIssues)
+            return null;
+
+        return await context.IssueOnboardingHints
+            .Where(x => x.Issue!.OwnerId == authData.UserId)
+            .Where(x => x.Issue!.DeletedAt == null)
+            .Select(x => x.Issue!.Status!.Epic!)
+            .Where(x => x.DeletedAt == null)
+            .Where(x => x.Space!.DeletedAt == null)
+            .Where(x => x.Space!.OrganizationId == authData.OrganizationId)
+            .Select(x => new OnboardingBoardDto
+            {
+                Id = x.Id,
+                SpaceKey = x.Space!.Key,
+            })
+            .FirstOrDefaultAsyncEF(cancellationToken);
     }
 
     public async Task<CreateOrganizationResponse> Create(CreateOrganizationRequest request, CancellationToken cancellationToken)
     {
         if (!OrganizationSlug.IsValid(request.Slug))
             throw new BadRequestException(nameof(CreateOrganizationRequest.Slug), ErrorMessages.InvalidOrganizationSlug);
+
+        var spaceKey = request.SpaceKey?.ToUpperInvariant()
+            ?? SpaceKey.Suggest(request.Name)
+            ?? throw new BadRequestException(
+                nameof(CreateOrganizationRequest.SpaceKey),
+                string.Format(ErrorMessages.SpaceKeyRequired, SpaceKey.Length));
 
         try
         {
@@ -157,10 +191,11 @@ public class OrganizationsService(
             request.Slug,
             request.Name,
             request.Color,
+            spaceKey,
             cancellationToken);
     }
 
-    public async Task Join(JoinOrganizationRequest request, CancellationToken cancellationToken)
+    public async Task<JoinOrganizationResponse> Join(JoinOrganizationRequest request, CancellationToken cancellationToken)
     {
         var organizationId = await coreOrganizationsService.GetOrganizationIdByJoinCode(
             request.JoinCode,
@@ -179,6 +214,16 @@ public class OrganizationsService(
             organizationId.Value,
             request.UserId,
             cancellationToken);
+
+        return await context.Organizations
+            .Where(x => x.Id == organizationId.Value)
+            .Select(x => new JoinOrganizationResponse
+            {
+                Id = x.Id,
+                Slug = x.Slug,
+                SlugPostfix = x.SlugPostfix,
+            })
+            .FirstAsync(cancellationToken);
     }
 
     public async Task Leave(LeaveOrganizationRequest request, CancellationToken cancellationToken)
@@ -283,57 +328,6 @@ public class OrganizationsService(
         return result;
     }
 
-    public async Task CompleteSetup(
-        CompleteOrganizationSetupRequest request,
-        CancellationToken cancellationToken)
-    {
-        var isMember = await accessService.GetOrganizations(
-            request.AuthData.UserId,
-            organizations => organizations
-                .Where(x => x.OrganizationId == request.AuthData.OrganizationId)
-                .AnyAsyncEF(cancellationToken));
-
-        if (!isMember)
-            throw new NotFoundException(ErrorMessages.UserNotFoundInOrganization);
-
-        // The window is the creator's onboarding: an admin who joined before it was finished doesn't get it.
-        if (!await accessService.IsOrganizationOwner(request.AuthData, cancellationToken))
-            throw new ForbiddenException(ErrorMessages.OnlyOrganizationOwnerCanSetUp);
-
-        var isCompleted = await coreOrganizationsService.CompleteSetup(
-            request.AuthData.OrganizationId,
-            request.DemoDataAdded,
-            cancellationToken);
-
-        if (!isCompleted)
-            throw new BadRequestException(nameof(request.DemoDataAdded), ErrorMessages.OrganizationAlreadySetUp);
-    }
-
-    private async Task<OrganizationSetupDto?> GetSetup(OrganizationAuthData authData, CancellationToken cancellationToken)
-    {
-        var isSetUp = await context.ActiveOrganizations()
-            .Where(x => x.Id == authData.OrganizationId)
-            .Select(x => x.SetupCompletedAt != null)
-            .FirstAsyncEF(cancellationToken);
-
-        if (isSetUp || !await accessService.IsOrganizationOwner(authData, cancellationToken))
-            return null;
-
-        var space = await context.ActiveSpaces()
-            .Where(x => x.OrganizationId == authData.OrganizationId)
-            .OrderBy(x => x.CreatedAt)
-            .ThenBy(x => x.Id)
-            .Select(x => new OrganizationSetupSpaceDto
-            {
-                Key = x.Key,
-                Name = x.Name,
-                IssueCount = context.ActiveIssues().Count(i => i.Status!.Epic!.SpaceId == x.Id),
-            })
-            .FirstOrDefaultAsyncEF(cancellationToken);
-
-        return new OrganizationSetupDto { Space = space };
-    }
-
     public async Task UpdateMemberProfile(UpdateMemberProfileRequest request, CancellationToken cancellationToken)
     {
         var isMember = await accessService.GetOrganizations(
@@ -375,6 +369,13 @@ public record CreateOrganizationRequest
     [MaxLength(7)]
     [MinLength(7)]
     public required string Color { get; set; }
+
+    /// <summary>
+    /// The key of the organization's first space. Taken from the name when omitted, which needs three Latin letters
+    /// in it (<see cref="Services.SpaceKey.Suggest"/>); otherwise required.
+    /// </summary>
+    [SpaceKey]
+    public string? SpaceKey { get; set; }
 }
 
 public record GetOrganizationsRequest
@@ -421,10 +422,19 @@ public record OrganizationDto
     public required MemberProfileDto MemberProfile { get; set; }
 
     /// <summary>
-    /// The organization setup window to show (BRD-293); null when the organization is set up or the user isn't
-    /// its owner.
+    /// The user's "Getting started" board (BRD-398), to open on entering the organization; null once they created an
+    /// issue of their own here, or deleted the board or all its cards.
     /// </summary>
-    public required OrganizationSetupDto? Setup { get; set; }
+    public required OnboardingBoardDto? OnboardingBoard { get; set; }
+}
+
+/// <summary>
+/// A board to open: its id and its space's key, which its web address needs.
+/// </summary>
+public record OnboardingBoardDto
+{
+    public required long Id { get; set; }
+    public required string SpaceKey { get; set; }
 }
 
 /// <summary>
@@ -455,6 +465,16 @@ public record UpdateMemberProfileRequest
     [MinLength(7)]
     [MaxLength(7)]
     public required string Color { get; set; }
+}
+
+/// <summary>
+/// The organization just joined: its id, and the slug parts the web app builds its address from.
+/// </summary>
+public record JoinOrganizationResponse
+{
+    public long Id { get; init; }
+    public required string Slug { get; init; }
+    public required string SlugPostfix { get; init; }
 }
 
 public record JoinOrganizationRequest
@@ -526,39 +546,4 @@ public record AttributeListValueDto
 {
     public required long Id { get; set; }
     public required string Name { get; set; }
-}
-
-public record CompleteOrganizationSetupRequest
-{
-    public OrganizationAuthData AuthData { get; set; }
-
-    /// <summary>
-    /// Whether the user added demo data in the window - only for the metric.
-    /// </summary>
-    public bool DemoDataAdded { get; set; }
-}
-
-/// <summary>
-/// What the setup window starts from - present on <see cref="OrganizationDto.Setup"/> only while the organization
-/// isn't set up, for its owner.
-/// </summary>
-public record OrganizationSetupDto
-{
-    /// <summary>
-    /// The space to name: the organization's oldest active one, normally the one sign-up created. Null when the
-    /// organization has no active space.
-    /// </summary>
-    public required OrganizationSetupSpaceDto? Space { get; set; }
-}
-
-public record OrganizationSetupSpaceDto
-{
-    public required string Key { get; set; }
-    public required string Name { get; set; }
-
-    /// <summary>
-    /// The space's active issues (e.g. saved from Telegram before the setup): changing the key changes their keys
-    /// and links, so the window warns when there are any.
-    /// </summary>
-    public required int IssueCount { get; set; }
 }

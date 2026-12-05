@@ -18,11 +18,15 @@ namespace Laraue.Apps.Boards.Services;
 
 public interface ICoreOrganizationsService
 {
+    /// <summary>
+    /// Creates a team organization whose first space is named after it, with the given key.
+    /// </summary>
     Task<CreateOrganizationResponse> Create(
         Guid ownerId,
         string slug,
         string name,
         string color,
+        string spaceKey,
         CancellationToken cancellationToken);
     
     Task Update(
@@ -133,16 +137,6 @@ public interface ICoreOrganizationsService
     Task DeleteAttribute(
         long attributeId,
         CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Marks the organization as set up (BRD-293). The setup window saves the space name and the demo data through
-    /// the regular endpoints first; <paramref name="demoDataAdded"/> only labels the metric. False, with nothing
-    /// changed, when it was already set up.
-    /// </summary>
-    Task<bool> CompleteSetup(
-        long organizationId,
-        bool demoDataAdded,
-        CancellationToken cancellationToken);
 }
 
 public class CoreOrganizationsService(
@@ -157,6 +151,7 @@ public class CoreOrganizationsService(
         string slug,
         string name,
         string color,
+        string spaceKey,
         CancellationToken cancellationToken)
     {
         var ownerProfile = await GetNewMemberProfileAsync(ownerId, cancellationToken);
@@ -170,6 +165,13 @@ public class CoreOrganizationsService(
             timestamp,
             isPersonal: false,
             ownerProfile);
+
+        // No setup window and no hint cards (BRD-398): the team's first space is named after it, so its issues
+        // read as the team's (ACM-1 for "Acme Studio") rather than DEF-1.
+        var space = entity.Spaces!.Single();
+        space.Name = name;
+        space.Key = spaceKey;
+        entity.SetupCompletedAt = timestamp;
 
         context.Organizations.Add(entity);
         await context.SaveChangesAsync(cancellationToken);
@@ -686,28 +688,6 @@ public class CoreOrganizationsService(
         return context.Attributes
             .Where(x => x.Id == attributeId)
             .ExecuteDeleteAsync(cancellationToken);
-    }
-
-    public async Task<bool> CompleteSetup(
-        long organizationId,
-        bool demoDataAdded,
-        CancellationToken cancellationToken)
-    {
-        // Conditional, so of two concurrent calls only one sees a row updated.
-        var updatedCount = await context.ActiveOrganizations()
-            .Where(x => x.Id == organizationId && x.SetupCompletedAt == null)
-            .ExecuteUpdateAsync(
-                u => u
-                    .SetProperty(x => x.SetupCompletedAt, dateTimeProvider.UtcNow)
-                    .SetProperty(x => x.SetupDemoDataAdded, demoDataAdded),
-                cancellationToken);
-
-        if (updatedCount == 0)
-            return false;
-
-        metrics.RecordOrganizationSetupCompleted(demoDataAdded);
-
-        return true;
     }
 
     private static UserOrganizationPreferences GetDefaultPreferences(

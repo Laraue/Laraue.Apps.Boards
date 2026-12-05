@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Laraue.Apps.Boards.DataAccess.Enums;
 
 namespace Laraue.Apps.Boards.DataAccess.Models;
 
@@ -46,6 +47,12 @@ public class User
     public string? SignUpSource { get; set; }
 
     public const int SignUpSourceMaxLength = 64;
+
+    /// <summary>
+    /// Whether the account was created on the web (or in the Mini App) or by writing to the bot (BRD-398). Set once
+    /// when the user is created. Null for users from before BRD-398.
+    /// </summary>
+    public SignUpVia? SignUpVia { get; set; }
 
     /// <summary>
     /// UTC timestamp the user was soft-deleted at, or null if the account is active. Set when account

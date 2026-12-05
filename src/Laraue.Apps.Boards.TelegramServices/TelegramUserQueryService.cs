@@ -1,4 +1,5 @@
-﻿using Laraue.Apps.Boards.DataAccess;
+﻿using Laraue.Apps.Boards.DataAccess.Enums;
+using Laraue.Apps.Boards.DataAccess;
 using Laraue.Apps.Boards.Services;
 using Laraue.Telegram.NET.Authentication.Services;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +34,7 @@ public class TelegramUserQueryService(
         var identity = await userService.ResolveTelegramIdentity(profile, cancellationToken);
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var userId = await userService.CreateIfTelegramIdNotExists(profile, identity, cancellationToken);
+        var userId = await userService.CreateIfTelegramIdNotExists(profile, identity, SignUpVia.Bot, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return userId;

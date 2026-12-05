@@ -55,6 +55,7 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
         Assert.Equal(8, organization.JoinCode!.Length);
         Assert.True(organization.CreatedAt != default);
         Assert.True(organization.UpdatedAt != default);
+        Assert.Equal(organization.CreatedAt, organization.SetupCompletedAt);
         
         var organizationUsers = await testScope.Database.OrganizationUsers.ToListAsyncEF();
         var organizationUser = Assert.Single(organizationUsers);
@@ -68,7 +69,8 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
         
         var spaces = await testScope.Database.Spaces.ToListAsyncEF();
         var space = Assert.Single(spaces);
-        Assert.Equal("Default Space", space.Name);
+        Assert.Equal("Org 1", space.Name);
+        Assert.Equal("ORG", space.Key);
         Assert.False(string.IsNullOrEmpty(space.Color));
         Assert.Equal(userId, space.CreatorId);
         Assert.Equal(organization.Id, space.OrganizationId);
@@ -415,6 +417,47 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
     }
 
     [Fact]
+    public async Task CreateOrganization_ShouldUseGivenSpaceKey_WhenNameHasNoLatinLetters()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+
+        await _organizationsController
+            .WithUserAuthorization(userId)
+            .Execute(x => x.Create(
+                new CreateOrganizationRequest
+                {
+                    Name = "Ромашка",
+                    Color = "#ffffff",
+                    Slug = "romashka",
+                    SpaceKey = "rom",
+                }));
+
+        var space = await testScope.Database.Spaces.SingleAsync();
+        Assert.Equal("ROM", space.Key);
+    }
+
+    [Fact]
+    public async Task CreateOrganization_ShouldReturn400_WhenSpaceKeyMissingAndNameHasNoLatinLetters()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _organizationsController
+            .WithUserAuthorization(userId)
+            .Execute(x => x.Create(
+                new CreateOrganizationRequest
+                {
+                    Name = "Ромашка",
+                    Color = "#ffffff",
+                    Slug = "romashka",
+                })));
+
+        Assert.Equal(HttpStatusCode.BadRequest, exception.StatusCode);
+        Assert.Equal(0, await testScope.Database.Organizations.CountAsyncEF());
+    }
+
+    [Fact]
     public async Task UpdateOrganization_ShouldReturn400_WhenNewSlugBreaksRule()
     {
         using var testScope = host.CreateTestScope();
@@ -596,15 +639,22 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
             Name = "Org 1",
             OwnerId = ownerId,
             JoinCode = "abc",
-            Color = "#ffffff"
+            Color = "#ffffff",
+            Slug = "org",
+            SlugPostfix = "AB12",
         };
         
         testScope.Database.Organizations.Add(organization);
         await testScope.Database.SaveChangesAsync();
 
-        await _organizationsController
+        var joined = await _organizationsController
             .WithUserAuthorization(newUserId)
             .Execute(x => x.Join("abc"));
+
+        // The web app opens the organization by its address right after joining.
+        Assert.Equal(organization.Id, joined.Id);
+        Assert.Equal("org", joined.Slug);
+        Assert.Equal("AB12", joined.SlugPostfix);
         
         var organizationUsers = await testScope.Database.OrganizationUsers.ToListAsyncEF();
         var organizationUser = Assert.Single(organizationUsers);
@@ -1894,109 +1944,5 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
 
         Assert.Equal(HttpStatusCode.NotFound, exception.StatusCode);
         Assert.Null((await testScope.Database.OrganizationUsers.AsNoTracking().SingleAsync(x => x.Id == otherMember.Id)).LeftAt);
-    }
-
-    [Fact]
-    public async Task GetOrganization_ShouldReturnSetupWithFirstSpace_WhenOrganizationIsNotSetUp()
-    {
-        using var testScope = host.CreateTestScope();
-        var ownerId = await testScope.CreateUser();
-        var organization = await testScope.InitializeOrganization(ownerId, o => o
-            .AddIssueToDefaultStatus(ownerId, issue => issue.WithContent("Saved from Telegram"))
-            .AddSpace(ownerId, "SEC"));
-
-        var result = await _organizationsController
-            .WithOrganizationAuthorization(organization.Id, ownerId)
-            .Execute(x => x.GetOrganization());
-
-        Assert.NotNull(result);
-        Assert.NotNull(result.Setup);
-        Assert.NotNull(result.Setup.Space);
-        Assert.Equal("DEF", result.Setup.Space.Key);
-        Assert.Equal("Default Space", result.Setup.Space.Name);
-        Assert.Equal(1, result.Setup.Space.IssueCount);
-    }
-
-    [Fact]
-    public async Task GetOrganization_ShouldReturnNoSetup_WhenUserIsNotOwner()
-    {
-        using var testScope = host.CreateTestScope();
-        var ownerId = await testScope.CreateUser();
-        var memberId = await testScope.CreateUser();
-        var organization = await testScope.InitializeOrganization(ownerId, o => o
-            .AddUser(memberId, b => b.SetAdminAccessLevel(AdminAccessLevel.All)));
-
-        var result = await _organizationsController
-            .WithOrganizationAuthorization(organization.Id, memberId)
-            .Execute(x => x.GetOrganization());
-
-        Assert.NotNull(result);
-        Assert.Null(result.Setup);
-    }
-
-    [Fact]
-    public async Task CompleteSetup_ShouldHideSetup_WhenCompleted()
-    {
-        using var testScope = host.CreateTestScope();
-        var ownerId = await testScope.CreateUser();
-        var organization = await testScope.InitializeOrganization(ownerId);
-
-        await _organizationsController
-            .WithOrganizationAuthorization(organization.Id, ownerId)
-            .Execute(x => x.CompleteSetup(new CompleteOrganizationSetupRequest { DemoDataAdded = true }));
-
-        var setupCompletedAt = await testScope.Database.Organizations
-            .Where(x => x.Id == organization.Id)
-            .Select(x => x.SetupCompletedAt)
-            .SingleAsyncEF();
-        Assert.NotNull(setupCompletedAt);
-
-        var result = await _organizationsController
-            .WithOrganizationAuthorization(organization.Id, ownerId)
-            .Execute(x => x.GetOrganization());
-        Assert.NotNull(result);
-        Assert.Null(result.Setup);
-    }
-
-    [Fact]
-    public async Task CompleteSetup_ShouldFail_WhenOrganizationIsAlreadySetUp()
-    {
-        using var testScope = host.CreateTestScope();
-        var ownerId = await testScope.CreateUser();
-        var organization = await testScope.InitializeOrganization(ownerId);
-
-        await _organizationsController
-            .WithOrganizationAuthorization(organization.Id, ownerId)
-            .Execute(x => x.CompleteSetup(new CompleteOrganizationSetupRequest()));
-
-        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _organizationsController
-            .WithOrganizationAuthorization(organization.Id, ownerId)
-            .Execute(x => x.CompleteSetup(new CompleteOrganizationSetupRequest())));
-
-        var badRequest = ex.HasInnerException<BadRequestException>();
-        Assert.Equal(new[] { "The organization is already set up" }, badRequest.Errors["demoDataAdded"]);
-    }
-
-    [Fact]
-    public async Task CompleteSetup_ShouldBeForbidden_WhenUserIsNotOwner()
-    {
-        using var testScope = host.CreateTestScope();
-        var ownerId = await testScope.CreateUser();
-        var memberId = await testScope.CreateUser();
-        var organization = await testScope.InitializeOrganization(ownerId, o => o
-            .AddUser(memberId, b => b.SetAdminAccessLevel(AdminAccessLevel.All)));
-
-        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => _organizationsController
-            .WithOrganizationAuthorization(organization.Id, memberId)
-            .Execute(x => x.CompleteSetup(new CompleteOrganizationSetupRequest())));
-
-        var forbidden = ex.HasInnerException<ForbiddenException>();
-        Assert.Equal("Only the organization owner can set up the organization.", forbidden.Message);
-
-        var setupCompletedAt = await testScope.Database.Organizations
-            .Where(x => x.Id == organization.Id)
-            .Select(x => x.SetupCompletedAt)
-            .SingleAsyncEF();
-        Assert.Null(setupCompletedAt);
     }
 }

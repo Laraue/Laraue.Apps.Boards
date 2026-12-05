@@ -42,7 +42,7 @@ public class OrganizationsController(
     }
 
     [HttpPost("join/{code}")]
-    public Task Join(
+    public Task<JoinOrganizationResponse> Join(
         string code,
         CancellationToken cancellationToken = default)
     {
@@ -104,20 +104,6 @@ public class OrganizationsController(
         CancellationToken cancellationToken = default)
     {
         return organizationsService.UpdateMemberProfile(
-            request with
-            {
-                AuthData = HttpContext.User.GetOrganizationAuthData(),
-            },
-            cancellationToken);
-    }
-
-    [Authorize(AuthenticationSchemes = AuthSchemas.Organization)]
-    [HttpPost("current/setup")]
-    public Task CompleteSetup(
-        [FromBody] CompleteOrganizationSetupRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        return organizationsService.CompleteSetup(
             request with
             {
                 AuthData = HttpContext.User.GetOrganizationAuthData(),
