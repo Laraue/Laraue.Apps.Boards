@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using System.Text.RegularExpressions;
 using Laraue.Apps.Boards.DataAccess;
 using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.DataAccess.Models;
@@ -49,17 +50,19 @@ public sealed class BoardsStateMetrics : BackgroundService
     private static readonly string[] FunnelMethods = [MethodTelegram, MethodGoogle, MethodBoth];
 
     /// <summary>
-    /// Funnel steps in the order a user usually reaches them. Each is counted on its own: a user who created an
-    /// organization without finishing its setup counts in <c>org_created</c> but not in <c>setup_completed</c>.
+    /// Funnel steps in the order a user usually reaches them. Each is counted on its own: a user who created a team
+    /// organization without an issue of their own counts in <c>org_created</c> but not in <c>first_issue</c>.
     /// <c>eligible_d1</c>/<c>eligible_w1</c> are the users who signed up at least 1/7 days ago - the ones who could
     /// have reached <c>returned_d1</c>/<c>returned_w1</c> - so retention in a 7d or 30d cohort divides by them rather
-    /// than by everyone who signed up (BRD-356).
+    /// than by everyone who signed up (BRD-356). <c>setup_completed</c> was retired with the setup window (BRD-398).
     /// </summary>
     public static readonly string[] FunnelSteps =
     [
         "registered",
-        "setup_completed",
+        "telegram_linked",
         "first_issue",
+        "first_bot_issue",
+        "first_issue_completed",
         "org_created",
         "teammate_joined",
         "returned_d1",
@@ -68,11 +71,21 @@ public sealed class BoardsStateMetrics : BackgroundService
         "eligible_w1",
     ];
 
-    public const string DemoDataAdded = "added";
-    public const string DemoDataSkipped = "skipped";
-    public const string DemoDataNoSetup = "no_setup";
+    public const string SignUpViaUnknown = "unknown";
 
-    private static readonly string[] DemoDataLabels = [DemoDataAdded, DemoDataSkipped, DemoDataNoSetup];
+    /// <summary>
+    /// How a user signed up (<see cref="User.SignUpVia"/>); <c>unknown</c> for users from before BRD-398.
+    /// </summary>
+    private static readonly string[] SignUpViaLabels = Enum.GetValues<SignUpVia>()
+        .Select(x => Label(x))
+        .Append(SignUpViaUnknown)
+        .ToArray();
+
+    public const string HintDone = "done";
+    public const string HintDeleted = "deleted";
+    public const string HintOpen = "open";
+
+    private static readonly string[] HintStates = [HintDone, HintDeleted, HintOpen];
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IDateTimeProvider _dateTimeProvider;
@@ -158,7 +171,7 @@ public sealed class BoardsStateMetrics : BackgroundService
                 new KeyValuePair<string, object?>("cohort", x.Cohort),
                 new KeyValuePair<string, object?>("method", x.Method),
                 new KeyValuePair<string, object?>("step", x.Step))),
-            description: "Users who signed up in the cohort window (7d, 30d, all) and reached each step, by sign-in method (telegram, google, both). Steps: registered, setup_completed (finished the setup of an organization they own), first_issue (created an issue, not counting the setup's demo data), org_created (created a team organization), teammate_joined (a team organization they own has another member), returned_d1 and returned_w1 (seen at least 1 and 7 days after signing up), eligible_d1 and eligible_w1 (signed up at least 1 and 7 days ago: the base for returned_d1 and returned_w1). Internal users (BoardsMetrics:InternalGlobalUserIds) are left out.");
+            description: "Users who signed up in the cohort window (7d, 30d, all) and reached each step, by sign-in method (telegram, google, both). Steps: registered, telegram_linked (can use the bot: signed in with Telegram or connected it), first_issue (created an issue, not counting hint cards or the old setup window's demo data), first_bot_issue (created an issue from Telegram), first_issue_completed (an issue they created, not a hint card, is in a Completed status), org_created (created a team organization), teammate_joined (a team organization they own has another member), returned_d1 and returned_w1 (seen at least 1 and 7 days after signing up), eligible_d1 and eligible_w1 (signed up at least 1 and 7 days ago: the base for returned_d1 and returned_w1). Internal users (BoardsMetrics:InternalGlobalUserIds) are left out.");
 
         meter.CreateObservableGauge(
             "boards.funnel.users_by_source",
@@ -170,13 +183,40 @@ public sealed class BoardsStateMetrics : BackgroundService
             description: "The funnel of boards_funnel_users by where users signed up from (a link's ref/utm_source, the referring site, a bot /start parameter, a Mini App start_param, invite): one of BoardsMetrics:KnownSignUpSources, other for any other value, direct when there was none. Internal users are left out.");
 
         meter.CreateObservableGauge(
-            "boards.funnel.users_by_demo_data",
-            () => _snapshot.FunnelByDemoData.Select(x => new Measurement<long>(
+            "boards.funnel.users_by_sign_up_via",
+            () => _snapshot.FunnelBySignUpVia.Select(x => new Measurement<long>(
                 x.Count,
                 new KeyValuePair<string, object?>("cohort", x.Cohort),
-                new KeyValuePair<string, object?>("demo_data", x.DemoData),
+                new KeyValuePair<string, object?>("sign_up_via", x.SignUpVia),
                 new KeyValuePair<string, object?>("step", x.Step))),
-            description: "The funnel of boards_funnel_users by what the user chose in the setup window of the organizations they own: added (demo issues added in any of them), skipped (setup finished without them), no_setup (never finished one). Internal users are left out.");
+            description: "The funnel of boards_funnel_users by how the user signed up: web (the web app or Mini App), bot (by writing to the bot), unknown (signed up before BRD-398 recorded it). Internal users are left out.");
+
+        meter.CreateObservableGauge(
+            "boards.onboarding.hints",
+            () => _snapshot.OnboardingHints.Select(x => new Measurement<long>(
+                x.Count,
+                new KeyValuePair<string, object?>("cohort", x.Cohort),
+                new KeyValuePair<string, object?>("hint", x.Hint),
+                new KeyValuePair<string, object?>("state", x.State))),
+            description: "Hint cards on the Getting started board (BRD-398) of users who signed up in the cohort window (7d, 30d, all), by hint (drag, telegram, open_issue, create_issue, invite) and state: done (in a Completed status), deleted, open. Each user who signed up since BRD-398 has one of each. Internal users are left out.");
+
+        meter.CreateObservableGauge(
+            "boards.onboarding.tours",
+            () => _snapshot.OnboardingTours.Select(x => new Measurement<long>(
+                x.Count,
+                new KeyValuePair<string, object?>("cohort", x.Cohort),
+                new KeyValuePair<string, object?>("tour", x.Tour),
+                new KeyValuePair<string, object?>("status", x.Status))),
+            description: "Users who signed up in the cohort window (7d, 30d, all) and finished a web app tour, by tour (organizations_v1, app_layout_v1 - the sidebar tour before BRD-398, basics_v1, create_spaces_v1, admin_v1) and how: completed (went through it) or dismissed (closed it). A user who hasn't seen a tour has no row. Internal users are left out.");
+    }
+
+    /// <summary>
+    /// An enum value as a label: <c>CreateSpacesV1</c> → <c>create_spaces_v1</c>.
+    /// </summary>
+    private static string Label<TEnum>(TEnum value)
+        where TEnum : struct, Enum
+    {
+        return Regex.Replace(value.ToString(), "(?<=[a-z0-9])(?=[A-Z])", "_").ToLowerInvariant();
     }
 
     public const string SourceOther = "other";
@@ -276,7 +316,9 @@ public sealed class BoardsStateMetrics : BackgroundService
         var funnelUsers = await GetFunnelUsers(context, internalUserIds, cancellationToken);
         var funnel = CountFunnel(funnelUsers, now);
         var funnelBySource = CountFunnelBySource(funnelUsers, now);
-        var funnelByDemoData = CountFunnelByDemoData(funnelUsers, now);
+        var funnelBySignUpVia = CountFunnelBySignUpVia(funnelUsers, now);
+        var onboardingHints = await CountOnboardingHints(context, now, internalUserIds, cancellationToken);
+        var onboardingTours = await CountOnboardingTours(context, now, internalUserIds, cancellationToken);
 
         _snapshot = new Snapshot(
             deletedIssues,
@@ -301,7 +343,9 @@ public sealed class BoardsStateMetrics : BackgroundService
             botMessagesInWindow,
             funnel,
             funnelBySource,
-            funnelByDemoData);
+            funnelBySignUpVia,
+            onboardingHints,
+            onboardingTours);
     }
 
     public const string OutcomeFailed = "failed";
@@ -368,14 +412,22 @@ public sealed class BoardsStateMetrics : BackgroundService
                 u.CreatedAt,
                 u.TelegramId != null,
                 u.GoogleSubject != null,
-                // The BRD-293 migration marked every organization that existed then as set up at its creation
-                // (setup_completed_at = created_at); only a later completion went through the setup window.
-                context.Organizations
-                    .Any(o => o.OwnerId == u.Id && o.SetupCompletedAt != null && o.SetupCompletedAt > o.CreatedAt),
-                // The setup window adds its demo issues through the web API right before it completes, so web
-                // issues created up to the completion are the demo's. Telegram and MCP issues always count.
+                // The old setup window (until BRD-398) added its demo issues through the web API right before it
+                // completed, so web issues created up to the completion are the demo's. Hint cards (Onboarding) are
+                // never the user's own; Telegram, MCP and agent issues always are.
                 context.Issues
                     .Any(i => i.OwnerId == u.Id
+                        && i.CreatedVia != IssueCreatedVia.Onboarding
+                        && (i.CreatedVia != IssueCreatedVia.Web
+                            || i.Status!.Epic!.Space!.Organization!.SetupCompletedAt == null
+                            || i.CreatedAt > i.Status!.Epic!.Space!.Organization!.SetupCompletedAt)),
+                context.Issues
+                    .Any(i => i.OwnerId == u.Id && i.CreatedVia == IssueCreatedVia.Telegram),
+                // The same issues of their own, now in a Completed status.
+                context.ActiveIssues()
+                    .Any(i => i.OwnerId == u.Id
+                        && i.Status!.Category == StatusCategory.Completed
+                        && i.CreatedVia != IssueCreatedVia.Onboarding
                         && (i.CreatedVia != IssueCreatedVia.Web
                             || i.Status!.Epic!.Space!.Organization!.SetupCompletedAt == null
                             || i.CreatedAt > i.Status!.Epic!.Space!.Organization!.SetupCompletedAt)),
@@ -388,10 +440,7 @@ public sealed class BoardsStateMetrics : BackgroundService
                 u.LastSeenAt != null && u.LastSeenAt >= u.CreatedAt.AddDays(1),
                 u.LastSeenAt != null && u.LastSeenAt >= u.CreatedAt.AddDays(7),
                 u.SignUpSource,
-                context.Organizations
-                    .Any(o => o.OwnerId == u.Id && o.SetupDemoDataAdded == true),
-                context.Organizations
-                    .Any(o => o.OwnerId == u.Id && o.SetupDemoDataAdded == false)))
+                u.SignUpVia))
             .ToListAsync(cancellationToken);
     }
 
@@ -423,22 +472,17 @@ public sealed class BoardsStateMetrics : BackgroundService
         DateTime CreatedAt,
         bool HasTelegram,
         bool HasGoogle,
-        bool SetupCompleted,
         bool FirstIssue,
+        bool FirstBotIssue,
+        bool FirstIssueCompleted,
         bool OrgCreated,
         bool TeammateJoined,
         bool ReturnedD1,
         bool ReturnedW1,
         string? SignUpSource,
-        bool AddedDemoData,
-        bool SkippedDemoData)
+        SignUpVia? SignUpVia)
     {
-        /// <summary>
-        /// One choice per user: added wins over skipped when they set up several organizations differently.
-        /// </summary>
-        public string DemoData => AddedDemoData
-            ? DemoDataAdded
-            : SkippedDemoData ? DemoDataSkipped : DemoDataNoSetup;
+        public string SignUpViaLabel => SignUpVia is { } via ? Label(via) : SignUpViaUnknown;
 
         public string Method => (HasTelegram, HasGoogle) switch
         {
@@ -450,8 +494,10 @@ public sealed class BoardsStateMetrics : BackgroundService
         public bool HasReached(string step, DateTime now) => step switch
         {
             "registered" => true,
-            "setup_completed" => SetupCompleted,
+            "telegram_linked" => HasTelegram,
             "first_issue" => FirstIssue,
+            "first_bot_issue" => FirstBotIssue,
+            "first_issue_completed" => FirstIssueCompleted,
             "org_created" => OrgCreated,
             "teammate_joined" => TeammateJoined,
             "returned_d1" => ReturnedD1,
@@ -498,27 +544,112 @@ public sealed class BoardsStateMetrics : BackgroundService
         return counts;
     }
 
-    private sealed record FunnelByDemoDataCount(string Cohort, string DemoData, string Step, long Count);
+    private sealed record FunnelBySignUpViaCount(string Cohort, string SignUpVia, string Step, long Count);
 
     /// <summary>
-    /// The same funnel by the demo data choice, every choice with every step from the first scrape (zeros included).
+    /// The same funnel by how users signed up, every value with every step from the first scrape (zeros included).
     /// </summary>
-    private static List<FunnelByDemoDataCount> CountFunnelByDemoData(IReadOnlyList<FunnelUser> users, DateTime now)
+    private static List<FunnelBySignUpViaCount> CountFunnelBySignUpVia(IReadOnlyList<FunnelUser> users, DateTime now)
     {
-        var counts = new List<FunnelByDemoDataCount>();
+        var counts = new List<FunnelBySignUpViaCount>();
 
         foreach (var (cohort, window) in FunnelCohorts)
         {
             var since = window is null ? DateTime.MinValue : now - window.Value;
             var inCohort = users
                 .Where(x => x.CreatedAt >= since)
-                .ToLookup(x => x.DemoData);
+                .ToLookup(x => x.SignUpViaLabel);
 
-            foreach (var demoData in DemoDataLabels)
+            foreach (var via in SignUpViaLabels)
             {
                 foreach (var step in FunnelSteps)
                 {
-                    counts.Add(new FunnelByDemoDataCount(cohort, demoData, step, inCohort[demoData].LongCount(x => x.HasReached(step, now))));
+                    counts.Add(new FunnelBySignUpViaCount(cohort, via, step, inCohort[via].LongCount(x => x.HasReached(step, now))));
+                }
+            }
+        }
+
+        return counts;
+    }
+
+    private sealed record OnboardingHintCount(string Cohort, string Hint, string State, long Count);
+
+    /// <summary>
+    /// Every hint card of a user who signed up in the cohort, by its state now. A deleted card counts as deleted even
+    /// if it was done first. Every hint and state from the first scrape (zeros included).
+    /// </summary>
+    private static async Task<List<OnboardingHintCount>> CountOnboardingHints(
+        DatabaseContext context,
+        DateTime now,
+        Guid[] internalUserIds,
+        CancellationToken cancellationToken)
+    {
+        var hints = await context.IssueOnboardingHints
+            .Where(x => x.Issue!.Owner!.DeletedAt == null)
+            .Where(x => !internalUserIds.Contains(x.Issue!.Owner!.GlobalUserId))
+            .Select(x => new
+            {
+                x.Hint,
+                SignedUpAt = x.Issue!.Owner!.CreatedAt,
+                State = x.Issue.DeletedAt != null
+                    ? HintDeleted
+                    : x.Issue.Status!.Category == StatusCategory.Completed
+                        ? HintDone
+                        : HintOpen,
+            })
+            .ToListAsync(cancellationToken);
+
+        var counts = new List<OnboardingHintCount>();
+        foreach (var (cohort, window) in FunnelCohorts)
+        {
+            var since = window is null ? DateTime.MinValue : now - window.Value;
+            foreach (var hint in Enum.GetValues<OnboardingHint>())
+            {
+                foreach (var state in HintStates)
+                {
+                    counts.Add(new OnboardingHintCount(
+                        cohort,
+                        Label(hint),
+                        state,
+                        hints.LongCount(x => x.SignedUpAt >= since && x.Hint == hint && x.State == state)));
+                }
+            }
+        }
+
+        return counts;
+    }
+
+    private sealed record OnboardingTourCount(string Cohort, string Tour, string Status, long Count);
+
+    /// <summary>
+    /// Users who signed up in the cohort, by how they finished each tour. Every tour and status from the first scrape
+    /// (zeros included).
+    /// </summary>
+    private static async Task<List<OnboardingTourCount>> CountOnboardingTours(
+        DatabaseContext context,
+        DateTime now,
+        Guid[] internalUserIds,
+        CancellationToken cancellationToken)
+    {
+        var tours = await context.UserOnboardings
+            .Where(x => x.User!.DeletedAt == null)
+            .Where(x => !internalUserIds.Contains(x.User!.GlobalUserId))
+            .Select(x => new { x.OnboardingId, x.Status, SignedUpAt = x.User!.CreatedAt })
+            .ToListAsync(cancellationToken);
+
+        var counts = new List<OnboardingTourCount>();
+        foreach (var (cohort, window) in FunnelCohorts)
+        {
+            var since = window is null ? DateTime.MinValue : now - window.Value;
+            foreach (var tour in Enum.GetValues<OnboardingId>())
+            {
+                foreach (var status in Enum.GetValues<OnboardingStatus>())
+                {
+                    counts.Add(new OnboardingTourCount(
+                        cohort,
+                        Label(tour),
+                        Label(status),
+                        tours.LongCount(x => x.SignedUpAt >= since && x.OnboardingId == tour && x.Status == status)));
                 }
             }
         }
@@ -541,7 +672,9 @@ public sealed class BoardsStateMetrics : BackgroundService
         IReadOnlyList<BotMessagesCount> BotMessagesInWindow,
         IReadOnlyList<FunnelCount> Funnel,
         IReadOnlyList<FunnelBySourceCount> FunnelBySource,
-        IReadOnlyList<FunnelByDemoDataCount> FunnelByDemoData)
+        IReadOnlyList<FunnelBySignUpViaCount> FunnelBySignUpVia,
+        IReadOnlyList<OnboardingHintCount> OnboardingHints,
+        IReadOnlyList<OnboardingTourCount> OnboardingTours)
     {
         public static readonly Snapshot Empty = new(
             null,
@@ -550,6 +683,8 @@ public sealed class BoardsStateMetrics : BackgroundService
             new Dictionary<string, long>(),
             new Dictionary<string, long>(),
             new Dictionary<string, long>(),
+            [],
+            [],
             [],
             [],
             [],

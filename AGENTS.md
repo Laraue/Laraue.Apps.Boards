@@ -251,20 +251,24 @@ Prometheus on every host's `/_metrics` (`System.Diagnostics.Metrics`, meter `Lar
   rows aren't counted elsewhere. Query with `max()`.
 - **Funnel** (BRD-348): `boards_funnel_users{cohort, method, step}` - users who signed up in the cohort window (`7d`,
   `30d`, `all`, by `User.CreatedAt`) and reached each step, by their sign-in methods now (`telegram`, `google`, `both`).
-  Steps (`BoardsStateMetrics.FunnelSteps`), each counted on its own: `registered`, `setup_completed` (an organization
-  they own finished setup after it was created - organizations from before BRD-293 were backfilled with
-  `setup_completed_at = created_at` and don't count; BRD-398 removed the setup window, so only users who finished it
-  before then reach this step), `first_issue`
-  (an issue they created, not counting web issues created up to their organization's setup completion - the setup
-  window's demo data), `org_created` (a team organization, deleted ones too), `teammate_joined` (a team organization
-  they own has another current member), `returned_d1`/`returned_w1` (`LastSeenAt` at least 1/7 days after sign-up -
-  "still coming back", since only the latest visit is kept), `eligible_d1`/`eligible_w1` (signed up at least 1/7 days
-  ago: the base for the two returned steps, so a 7d/30d cohort's retention leaves out users too new to have come back,
-  BRD-356). One query loads a row of flags per user; cohorts and methods are split in memory.
-  `boards_funnel_users_by_demo_data{cohort, demo_data, step}` (BRD-356) splits it by the setup window's choice,
-  `Organization.SetupDemoDataAdded` (set when the window was finished, until BRD-398 removed it; the migration
-  backfilled organizations that went through the window by whether they had a web issue created up to the completion): `added` if any organization the user owns
-  added the demo issues, else `skipped` if one finished setup without them, else `no_setup`.
+  Steps (`BoardsStateMetrics.FunnelSteps`), each counted on its own: `registered`, `telegram_linked` (has Telegram:
+  signed in with it or connected it), `first_issue` (an issue they created - not a hint card (`CreatedVia.Onboarding`),
+  and not a web issue created up to their organization's setup completion, the old setup window's demo data),
+  `first_bot_issue` (an issue they created from Telegram), `first_issue_completed` (such an issue of their own, not
+  deleted, in a Completed status), `org_created` (a team organization, deleted ones too), `teammate_joined` (a team
+  organization they own has another current member), `returned_d1`/`returned_w1` (`LastSeenAt` at least 1/7 days
+  after sign-up - "still coming back", since only the latest visit is kept), `eligible_d1`/`eligible_w1` (signed up at
+  least 1/7 days ago: the base for the two returned steps, so a 7d/30d cohort's retention leaves out users too new to
+  have come back, BRD-356). `setup_completed` and `boards_funnel_users_by_demo_data` were retired with the setup window
+  (BRD-398); `Organization.SetupCompletedAt`/`SetupDemoDataAdded` stay for history. One query loads a row of flags per
+  user; cohorts and methods are split in memory.
+  `boards_funnel_users_by_sign_up_via{cohort, sign_up_via, step}` splits it by `User.SignUpVia`: `web`, `bot`, or
+  `unknown` for users from before BRD-398.
+- **Onboarding** (BRD-398): `boards_onboarding_hints{cohort, hint, state}` - the Getting started board's hint cards
+  (`IssueOnboardingHint`) of users who signed up in the cohort, by hint and state: `deleted`, else `done` (a Completed
+  status), else `open`. `boards_onboarding_tours{cohort, tour, status}` - `UserOnboarding` rows by tour
+  (`basics_v1`, ...) and status (`completed`, `dismissed`); a tour not seen has no row, and the table has no
+  timestamps, so the cohort is the user's sign-up. Enum values become snake_case labels.
   Also in WebApiHost: `boards_storage_operations_pending` and `boards_storage_operations_oldest_age_seconds`, the
   Storage outbox (`StorageReferenceOperationsSender`, see "Uploaded files").
 - **Telegram**: TelegramHost also exports the `Laraue.Telegram.NET` meter (`LaraueTelegramTelemetry.SourceName`):
@@ -274,7 +278,7 @@ Prometheus on every host's `/_metrics` (`System.Diagnostics.Metrics`, meter `Lar
   comma-separated **global** user ids (`User.GlobalUserId`, Laraue.Apps.Identity), so one list serves every service:
   production sets it from `INTERNAL_GLOBAL_USER_IDS` in the server's `.env` (mapped in Infra's `boards-web-api-host`
   compose), and adding an id changes only `.env`. Empty in `appsettings.json`; production validates it on start. The user metrics - `boards_active_users`, `boards_issues_created_in_window`,
-  `boards_bot_messages_in_window`, `boards_funnel_users` - leave them out, with what their API keys and agents do.
+  `boards_bot_messages_in_window`, `boards_funnel_users`, `boards_onboarding_*` - leave them out, with what their API keys and agents do.
   So do the content gauges (BRD-393): `boards_issues`, `boards_issues_soft_deleted`, `boards_organizations` and
   `boards_retros` by their owner, `boards_epics` by its organization's owner. Only the event counters count everyone.
 - **Labels are low-cardinality** (source, type, state, status, window) - never a user/organization/issue id.

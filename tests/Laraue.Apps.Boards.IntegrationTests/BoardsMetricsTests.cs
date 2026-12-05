@@ -209,13 +209,19 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         using var testScope = host.CreateTestScope();
         var now = DateTime.UtcNow;
 
-        // Signed up 10 days ago with Telegram and went all the way: a team organization set up, an issue of
-        // their own, a teammate, and still coming back.
+        // Signed up 10 days ago with Telegram and went all the way: a team organization, an issue of their own
+        // forwarded to the bot and done, a teammate, and still coming back.
         var activeUserId = await testScope.CreateUser();
         var teammateId = await testScope.CreateUser();
         var teamOrganization = await testScope.InitializeOrganization(activeUserId, org => org.AddUser(teammateId));
         await SetOrganizationTimes(testScope, teamOrganization.Id, createdAt: now.AddDays(-10), setupCompletedAt: now.AddDays(-10).AddMinutes(5));
-        await CreateIssueAsync(testScope, teamOrganization, new Actor(activeUserId));
+        var botIssueId = await CreateIssueAsync(testScope, teamOrganization, new Actor(activeUserId));
+        var doneStatus = await AddDoneStatus(testScope, teamOrganization);
+        await testScope.Database.Issues
+            .Where(x => x.Id == botIssueId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.CreatedVia, IssueCreatedVia.Telegram)
+                .SetProperty(x => x.StatusId, doneStatus.Id));
         await UpdateUser(testScope, activeUserId, createdAt: now.AddDays(-10), lastSeenAt: now);
 
         // The teammate signed up long ago and did nothing themselves.
@@ -257,11 +263,13 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
         }
 
         Assert.Equal("3", Funnel("all", "telegram", "registered"));
-        Assert.Equal("1", Funnel("all", "telegram", "setup_completed"));
+        Assert.Equal("3", Funnel("all", "telegram", "telegram_linked"));
         Assert.Equal("1", Funnel("all", "telegram", "first_issue"));
+        Assert.Equal("1", Funnel("all", "telegram", "first_bot_issue"));
+        Assert.Equal("1", Funnel("all", "telegram", "first_issue_completed"));
 
         Assert.Equal("1", Funnel("7d", "google", "registered"));
-        Assert.Equal("1", Funnel("7d", "google", "setup_completed"));
+        Assert.Equal("0", Funnel("7d", "google", "telegram_linked"));
         Assert.Equal("0", Funnel("7d", "google", "first_issue"));
         Assert.Equal("0", Funnel("7d", "google", "org_created"));
         Assert.Equal("0", Funnel("7d", "google", "returned_d1"));
@@ -462,62 +470,124 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
     }
 
     [Fact]
-    public async Task StateMetrics_ShouldSplitFunnelByDemoData_WhenUsersChoseDifferentlyInSetup()
+    public async Task StateMetrics_ShouldSplitFunnelBySignUpVia_WhenUsersSignedUpDifferently()
     {
         using var testScope = host.CreateTestScope();
         var now = DateTime.UtcNow;
 
-        // Signed up 3 days ago and added the demo issues; signed up 10 days ago, skipped them and created a card;
-        // never finished the setup.
-        var addedId = await testScope.CreateUser();
-        var addedOrganization = await testScope.InitializeOrganization(addedId);
-        var skippedId = await testScope.CreateUser();
-        var skippedOrganization = await testScope.InitializeOrganization(skippedId);
-        var noSetupId = await testScope.CreateUser();
-
-        // Finished the setup window before BRD-398 removed it.
-        foreach (var (organizationId, demoDataAdded) in new[] { (addedOrganization.Id, true), (skippedOrganization.Id, false) })
+        // Signed up on the web, by writing to the bot, and before BRD-398 recorded how.
+        foreach (var signUpVia in new SignUpVia?[] { SignUpVia.Web, SignUpVia.Bot, null })
         {
-            await testScope.Database.Organizations
-                .Where(x => x.Id == organizationId)
+            var userId = await testScope.CreateUser();
+            await testScope.Database.Users
+                .Where(x => x.Id == userId)
                 .ExecuteUpdateAsync(s => s
-                    .SetProperty(x => x.CreatedAt, now.AddDays(-3))
-                    .SetProperty(x => x.SetupCompletedAt, now.AddDays(-2))
-                    .SetProperty(x => x.SetupDemoDataAdded, demoDataAdded));
+                    .SetProperty(x => x.SignUpVia, signUpVia)
+                    .SetProperty(x => x.CreatedAt, now.AddDays(-2)));
         }
-
-        await CreateIssueAsync(testScope, skippedOrganization, new Actor(skippedId));
-        await UpdateUser(testScope, addedId, createdAt: now.AddDays(-3), lastSeenAt: now);
-        await UpdateUser(testScope, skippedId, createdAt: now.AddDays(-10), lastSeenAt: now);
-        await UpdateUser(testScope, noSetupId, createdAt: now.AddHours(-2), lastSeenAt: now);
 
         await host.Services.GetRequiredService<BoardsStateMetrics>().RefreshAsync(CancellationToken.None);
         var metrics = await ScrapeAsync(host.CreateClient());
 
-        string ByDemoData(string cohort, string demoData, string step) => GaugeValue(
+        string BySignUpVia(string signUpVia, string step) => GaugeValue(
             metrics,
-            "boards_funnel_users_by_demo_data",
-            $"cohort=\"{cohort}\"",
-            $"demo_data=\"{demoData}\"",
+            "boards_funnel_users_by_sign_up_via",
+            "cohort=\"7d\"",
+            $"sign_up_via=\"{signUpVia}\"",
             $"step=\"{step}\"");
 
-        Assert.Equal(
-            [true, false],
-            await testScope.Database.Organizations
-                .Where(x => x.Id == addedOrganization.Id || x.Id == skippedOrganization.Id)
-                .OrderBy(x => x.Id == skippedOrganization.Id)
-                .Select(x => x.SetupDemoDataAdded == true)
-                .ToListAsync());
+        Assert.Equal("1", BySignUpVia("web", "registered"));
+        Assert.Equal("1", BySignUpVia("bot", "registered"));
+        Assert.Equal("1", BySignUpVia("unknown", "registered"));
+        Assert.Equal("0", BySignUpVia("web", "first_issue"));
+    }
 
-        Assert.Equal("1", ByDemoData("7d", "added", "registered"));
-        Assert.Equal("1", ByDemoData("7d", "added", "setup_completed"));
-        Assert.Equal("0", ByDemoData("7d", "added", "first_issue"));
-        Assert.Equal("1", ByDemoData("7d", "added", "returned_d1"));
-        Assert.Equal("0", ByDemoData("7d", "skipped", "registered"));
-        Assert.Equal("1", ByDemoData("30d", "skipped", "setup_completed"));
-        Assert.Equal("1", ByDemoData("30d", "skipped", "first_issue"));
-        Assert.Equal("1", ByDemoData("7d", "no_setup", "registered"));
-        Assert.Equal("0", ByDemoData("7d", "no_setup", "setup_completed"));
+    [Fact]
+    public async Task StateMetrics_ShouldCountHintCardsByState_AndNotAsTheUsersFirstIssue()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializePersonalOrganization(userId);
+        var doneStatus = await AddDoneStatus(testScope, organization);
+
+        // The Drag card done, the Invite card deleted, the Telegram card still open.
+        var hints = new[] { OnboardingHint.Drag, OnboardingHint.Invite, OnboardingHint.Telegram };
+        foreach (var hint in hints)
+        {
+            var issueId = await CreateIssueAsync(testScope, organization, new Actor(userId));
+            await testScope.Database.Issues
+                .Where(x => x.Id == issueId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.CreatedVia, IssueCreatedVia.Onboarding)
+                    .SetProperty(x => x.StatusId, x => hint == OnboardingHint.Drag ? doneStatus.Id : x.StatusId)
+                    .SetProperty(x => x.DeletedAt, x => hint == OnboardingHint.Invite ? DateTime.UtcNow : null));
+            testScope.Database.IssueOnboardingHints.Add(new IssueOnboardingHint { IssueId = issueId, Hint = hint });
+        }
+
+        await testScope.Database.SaveChangesAsync();
+        await UpdateUser(testScope, userId, createdAt: DateTime.UtcNow.AddDays(-1), lastSeenAt: null);
+
+        await host.Services.GetRequiredService<BoardsStateMetrics>().RefreshAsync(CancellationToken.None);
+        var metrics = await ScrapeAsync(host.CreateClient());
+
+        string Hints(string hint, string state) => GaugeValue(
+            metrics,
+            "boards_onboarding_hints",
+            "cohort=\"7d\"",
+            $"hint=\"{hint}\"",
+            $"state=\"{state}\"");
+
+        Assert.Equal("1", Hints("drag", "done"));
+        Assert.Equal("1", Hints("invite", "deleted"));
+        Assert.Equal("1", Hints("telegram", "open"));
+        Assert.Equal("0", Hints("telegram", "done"));
+        // A hint nobody has yet still has its series.
+        Assert.Equal("0", Hints("create_issue", "open"));
+
+        // A done hint card is neither an issue of the user's own nor a completed one.
+        string Funnel(string step) => GaugeValue(
+            metrics,
+            "boards_funnel_users",
+            "cohort=\"7d\"",
+            "method=\"telegram\"",
+            $"step=\"{step}\"");
+
+        Assert.Equal("1", Funnel("registered"));
+        Assert.Equal("0", Funnel("first_issue"));
+        Assert.Equal("0", Funnel("first_issue_completed"));
+    }
+
+    [Fact]
+    public async Task StateMetrics_ShouldCountFinishedTours_WhenUsersCompletedOrDismissedThem()
+    {
+        using var testScope = host.CreateTestScope();
+        var completedId = await testScope.CreateUser();
+        var dismissedId = await testScope.CreateUser();
+
+        testScope.Database.UserOnboardings.AddRange(
+            new UserOnboarding { UserId = completedId, OnboardingId = OnboardingId.BasicsV1, Status = OnboardingStatus.Completed },
+            new UserOnboarding { UserId = completedId, OnboardingId = OnboardingId.AdminV1, Status = OnboardingStatus.Completed },
+            new UserOnboarding { UserId = dismissedId, OnboardingId = OnboardingId.BasicsV1, Status = OnboardingStatus.Dismissed });
+        await testScope.Database.SaveChangesAsync();
+        foreach (var userId in new[] { completedId, dismissedId })
+        {
+            await UpdateUser(testScope, userId, createdAt: DateTime.UtcNow.AddDays(-1), lastSeenAt: null);
+        }
+
+        await host.Services.GetRequiredService<BoardsStateMetrics>().RefreshAsync(CancellationToken.None);
+        var metrics = await ScrapeAsync(host.CreateClient());
+
+        string Tours(string tour, string status) => GaugeValue(
+            metrics,
+            "boards_onboarding_tours",
+            "cohort=\"7d\"",
+            $"tour=\"{tour}\"",
+            $"status=\"{status}\"");
+
+        Assert.Equal("1", Tours("basics_v1", "completed"));
+        Assert.Equal("1", Tours("basics_v1", "dismissed"));
+        Assert.Equal("1", Tours("admin_v1", "completed"));
+        Assert.Equal("0", Tours("create_spaces_v1", "completed"));
     }
 
     [Fact]
@@ -584,6 +654,22 @@ public class BoardsMetricsTests(WebApiTestHost host, RetroWebApiTestHost retroHo
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.CreatedAt, createdAt)
                 .SetProperty(x => x.SetupCompletedAt, setupCompletedAt));
+    }
+
+    private static async Task<DataAccess.Models.Status> AddDoneStatus(WebApiTestHostScope testScope, Organization organization)
+    {
+        var doneStatus = new DataAccess.Models.Status
+        {
+            Name = "Done",
+            Color = "#2f9e44",
+            EpicId = organization.GetStatus(0, 0, 0).EpicId,
+            SortOrder = 99,
+            Category = StatusCategory.Completed,
+        };
+        testScope.Database.Statuses.Add(doneStatus);
+        await testScope.Database.SaveChangesAsync();
+
+        return doneStatus;
     }
 
     private static async Task<long> CreateIssueAsync(
