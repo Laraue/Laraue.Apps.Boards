@@ -24,12 +24,10 @@ public static class McpServerInstructions
           discussing it) and it isn't InProgress, ask the user whether to move it there; if its epic has several
           InProgress statuses, name them and suggest one. When you finish, say so and ask whether to move it to
           Review, or to Completed if the epic has no Review status. Move it (edit_issue_status) only after a yes
-          or when already told to, and don't offer without canEdit. An agent run follows its runner's rules instead.
+          or when already told to, and don't offer without canEdit.
         - Tools take ids, not names - get them from the list_* tools.
         - Before changing something, check canCreateIssue, canEdit, canDelete or canManage.
         - edit_issue replaces the whole content and title - read the issue first to keep what should stay.
-        - Agent runs (create_agent_run) hand an issue to a coding agent and lock its fields until the run ends.
-          Working on an issue in a chat is not a run; claiming, starting and finishing runs is for runners only.
         - A failed call says why ('NotFound: ...', 'Forbidden: ...', 'BadRequest: ...') - fix the request instead
           of retrying it unchanged.
         """;

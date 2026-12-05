@@ -291,24 +291,6 @@ namespace Laraue.Apps.Boards.WebApiServices.Resources {
             }
         }
         
-        internal static string AgentRunHandOffOnlyAssignee {
-            get {
-                return ResourceManager.GetString("AgentRunHandOffOnlyAssignee", resourceCulture);
-            }
-        }
-        
-        internal static string AgentRunNeedsApiKey {
-            get {
-                return ResourceManager.GetString("AgentRunNeedsApiKey", resourceCulture);
-            }
-        }
-        
-        internal static string AgentRunCannotSendBack {
-            get {
-                return ResourceManager.GetString("AgentRunCannotSendBack", resourceCulture);
-            }
-        }
-        
         internal static string InvalidEmailOrPassword {
             get {
                 return ResourceManager.GetString("InvalidEmailOrPassword", resourceCulture);

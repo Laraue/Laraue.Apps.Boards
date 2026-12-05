@@ -10,13 +10,6 @@ public class Constraints
 
     public const string SpaceKeyIndexName = "ix_spaces_organization_id_key";
 
-    public const int MaxAgentRunFailureReasonLength = 4096;
-
-    /// <summary>
-    /// Partial unique index allowing at most one open (Ready or Working) agent run per issue.
-    /// </summary>
-    public const string OpenAgentRunIndexName = "ix_issue_agent_runs_issue_id_open";
-
     /// <summary>
     /// The unique index allowing one <see cref="Models.IssueLink"/> per pair of issues, whichever is the
     /// source. An expression index (LEAST/GREATEST of the two ids), created by raw SQL in the
@@ -39,21 +32,6 @@ public class Constraints
     /// The unique index allowing a URL once per space, see <see cref="Models.SpaceLink"/>.
     /// </summary>
     public const string SpaceLinkUrlIndexName = "ux_space_links_space_id_url";
-
-    /// <summary>
-    /// <c>XXXX-XXXX</c>: two groups of four, see <see cref="Models.AgentSignInRequest.UserCode"/>.
-    /// </summary>
-    public const int AgentSignInUserCodeLength = 9;
-
-    /// <summary>
-    /// The agent's own name, e.g. "Claude Code agent" - see <see cref="Models.AgentSignInRequest.ClientName"/>.
-    /// </summary>
-    public const int MaxAgentSignInClientNameLength = 24;
-
-    /// <summary>
-    /// With <see cref="MaxAgentSignInClientNameLength"/>, the key name "client (machine)" fits the key name's 64 characters.
-    /// </summary>
-    public const int MaxAgentSignInMachineNameLength = 37;
 
     /// <summary>
     /// An OAuth client's URLs - its <c>client_id</c>, redirect URI and the requested resource, see

@@ -20,7 +20,7 @@ Prometheus on every host's `/_metrics` (`System.Diagnostics.Metrics`, meter `Lar
   `boards_issues{state}` (active, completed), `boards_issues_soft_deleted`, `boards_epics{status}`,
   `boards_organizations{type}`, `boards_retros{state}` (running, finished), `boards_active_users{window}` (1d, 7d, 30d:
   users whose `LastSeenAt` is in the window, see "Last seen"), `boards_issues_created_in_window{window, via}` (issues
-  created in the last 1d/7d/30d by `Issue.CreatedVia`: web, telegram, mcp, agent - deleted ones included, it counts
+  created in the last 1d/7d/30d by `Issue.CreatedVia`: web, telegram, mcp, onboarding - deleted ones included, it counts
   creations; use it rather than `increase(boards_issues_created_total)`, which loses events on restart),
   `boards_bot_messages_in_window{window, kind, outcome}` (the bot's unprompted messages, see "Bot welcome", by outcome:
   `failed`, `card_within_24h` - a card from Telegram within a day of the message - or `no_card`). Soft-deleted

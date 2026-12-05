@@ -393,8 +393,7 @@ public sealed record IssueAttachmentSummary(Guid Id, string? FileName, string Ty
 /// than discovering it via a thrown <see cref="ForbiddenException"/>.
 /// <see cref="StatusCategory"/>/<see cref="StatusCategoryId"/> are what the status means, same as
 /// <see cref="StatusSummary"/>'s category. <see cref="Links"/> are the issue's links to issues the caller can
-/// read. <see cref="LatestAgentRun"/> is the issue's most recent agent run (null when it was never handed to the
-/// agent) - its state tells whether an agent is on it. <see cref="Source"/> is the Telegram message the issue was
+/// read. <see cref="Source"/> is the Telegram message the issue was
 /// created from, null for an issue not created from Telegram.
 /// </summary>
 public sealed record IssueDetail(
@@ -415,7 +414,6 @@ public sealed record IssueDetail(
     int CommentCount,
     IReadOnlyList<IssueAttachmentSummary> Attachments,
     IReadOnlyList<IssueLinkSummary> Links,
-    AgentRunSummary? LatestAgentRun,
     IssueSourceSummary? Source);
 
 /// <summary>
@@ -522,7 +520,6 @@ public class IssueMcpService(
     IIssueSourceReader issueSourceReader,
     ICoreIssueLinksService coreIssueLinksService,
     IMemberProfileReader memberProfileReader,
-    IAgentRunMcpService agentRunMcpService,
     IAttributeSettingsReader attributeSettingsReader,
     IBacklogStatusReader backlogStatusReader)
     : IIssueMcpService
@@ -696,8 +693,6 @@ public class IssueMcpService(
             [issue.Assignee],
             cancellationToken);
 
-        var latestAgentRun = await agentRunMcpService.GetLatestRun(authData, issueId, cancellationToken);
-
         var source = await issueSourceReader.GetSource(issueId, authData.OrganizationId, cancellationToken);
 
         return new IssueDetail(
@@ -726,7 +721,6 @@ public class IssueMcpService(
                     (int)x.StatusCategory,
                     x.StatusCategory.ToString()))
                 .ToList(),
-            latestAgentRun,
             source is null
                 ? null
                 : new IssueSourceSummary(
@@ -871,7 +865,6 @@ public class IssueMcpService(
                 : $"attachment removed: {c.FileName}",
             IssueHistoryEpicChange c => $"epic: {c.OldEpicName ?? "none"} -> {c.NewEpicName ?? "none"}",
             IssueHistorySpaceChange c => $"space: {c.OldSpaceName ?? "none"} -> {c.NewSpaceName ?? "none"}",
-            IssueHistoryAgentRunChange c => $"agent run {c.RunId}: {c.OldState?.ToString() ?? "none"} -> {c.NewState}",
             IssueHistoryLinkChange c => c.Action == IssueLinkAction.Added
                 ? $"link added: {DescribeRelation(c.Relation)} {c.IssueKey}"
                 : $"link removed: {DescribeRelation(c.Relation)} {c.IssueKey}",
@@ -962,7 +955,7 @@ public class IssueMcpService(
                 .Select(c => c.Author),
             cancellationToken);
 
-        var apiKeys = await historyReader.GetCommentApiKeys(
+        var apiKeys = await historyReader.GetCommentApiKeyNames(
             commentIds,
             cancellationToken);
 
@@ -970,7 +963,7 @@ public class IssueMcpService(
             .Select(c => new IssueCommentSummary(
                 c.Id,
                 c.Author.DisplayName,
-                apiKeys.GetValueOrDefault(c.Id)?.Name,
+                apiKeys.GetValueOrDefault(c.Id),
                 c.Text,
                 c.CreatedAt,
                 c.UpdatedAt,

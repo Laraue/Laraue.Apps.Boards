@@ -90,7 +90,7 @@ public static class McpArgumentValidator
             : null;
     }
 
-    // The binder reads enum names case-insensitively, so "ready" is as good as "Ready".
+    // The binder reads enum names case-insensitively, so "done" is as good as "Done".
     private static string? ValidateEnum(JsonElement property, JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.String

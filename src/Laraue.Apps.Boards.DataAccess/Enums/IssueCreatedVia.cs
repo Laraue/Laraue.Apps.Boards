@@ -16,14 +16,11 @@ public enum IssueCreatedVia
     Telegram = 1,
 
     /// <summary>
-    /// Through MCP with an API key made by hand.
+    /// Through MCP with an API key.
     /// </summary>
     Mcp = 2,
 
-    /// <summary>
-    /// Through MCP with an API key issued by agent sign-in (the key has an <c>AgentSignInRequest</c>).
-    /// </summary>
-    Agent = 3,
+    // 3 was Agent (removed in BRD-381): don't reuse it.
 
     /// <summary>
     /// A hint card added at sign-up to the personal organization's "Getting started" board (BRD-398). Which hint it

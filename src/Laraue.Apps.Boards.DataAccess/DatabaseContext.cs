@@ -50,10 +50,8 @@ public class DatabaseContext : DbContext, IUpdatesQueueDbContext, IInterceptorsD
     public DbSet<TelegramMediaGroup> TelegramMediaGroups { get; init; }
     public DbSet<LinkedTelegramChat> LinkedTelegramChats { get; init; }
     public DbSet<ApiKey> ApiKeys { get; init; }
-    public DbSet<IssueAgentRun> IssueAgentRuns { get; init; }
     public DbSet<IssueLink> IssueLinks { get; init; }
     public DbSet<IssueOnboardingHint> IssueOnboardingHints { get; init; }
-    public DbSet<AgentSignInRequest> AgentSignInRequests { get; init; }
     public DbSet<OAuthAuthorizationRequest> OAuthAuthorizationRequests { get; init; }
     public DbSet<SpaceLink> SpaceLinks { get; init; }
     
@@ -316,29 +314,6 @@ public class DatabaseContext : DbContext, IUpdatesQueueDbContext, IInterceptorsD
             entity.HasIndex(x => new { x.OrganizationId, x.CreatedByUserId });
         });
 
-        modelBuilder.Entity<IssueAgentRun>(entity =>
-        {
-            // The race-free "one open run per issue" check: a second Ready/Working row for the same
-            // issue is a unique violation.
-            entity
-                .HasIndex(x => x.IssueId)
-                .IsUnique()
-                .HasDatabaseName(Constraints.OpenAgentRunIndexName)
-                .HasFilter($"state IN ({(int)AgentRunState.Ready}, {(int)AgentRunState.Working})");
-
-            // The latest run of an issue, and the runs of an issue in order.
-            entity.HasIndex(x => new { x.IssueId, x.Id });
-
-            entity.HasIndex(x => x.State);
-
-            // Revoking (deleting) the runner's key must not lose the run - it only loses that attribution.
-            entity
-                .HasOne(x => x.ClaimedByApiKey)
-                .WithMany()
-                .HasForeignKey(x => x.ClaimedByApiKeyId)
-                .OnDelete(DeleteBehavior.SetNull);
-        });
-
         modelBuilder.Entity<SpaceLink>(entity =>
         {
             // A URL once per space; a second one is detected by the violation itself.
@@ -346,32 +321,6 @@ public class DatabaseContext : DbContext, IUpdatesQueueDbContext, IInterceptorsD
                 .HasIndex(x => new { x.SpaceId, x.Url })
                 .IsUnique()
                 .HasDatabaseName(Constraints.SpaceLinkUrlIndexName);
-        });
-
-        modelBuilder.Entity<AgentSignInRequest>(entity =>
-        {
-            entity
-                .HasIndex(x => x.DeviceCodeHash)
-                .IsUnique();
-
-            // Unique for good, not only among pending requests: there's no cleanup of old rows, and the Allow page
-            // looks a request up by this code alone.
-            entity
-                .HasIndex(x => x.UserCode)
-                .IsUnique();
-
-            // Deleting the issued key keeps the request - it only loses the link.
-            entity
-                .HasOne(x => x.ApiKey)
-                .WithMany()
-                .HasForeignKey(x => x.ApiKeyId)
-                .OnDelete(DeleteBehavior.SetNull);
-
-            entity
-                .HasOne(x => x.ReplacesApiKey)
-                .WithMany()
-                .HasForeignKey(x => x.ReplacesApiKeyId)
-                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<OAuthAuthorizationRequest>(entity =>

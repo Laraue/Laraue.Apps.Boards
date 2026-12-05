@@ -24,103 +24,6 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "uuid-ossp");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.AgentSignInRequest", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid?>("ApiKeyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("api_key_id");
-
-                    b.Property<string>("ClientName")
-                        .IsRequired()
-                        .HasMaxLength(24)
-                        .HasColumnType("character varying(24)")
-                        .HasColumnName("client_name");
-
-                    b.Property<DateTime?>("CompletedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("completed_at");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<DateTime?>("DecidedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("decided_at");
-
-                    b.Property<string>("DeviceCodeHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("device_code_hash");
-
-                    b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expires_at");
-
-                    b.Property<DateTime?>("LastPolledAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_polled_at");
-
-                    b.Property<string>("MachineName")
-                        .IsRequired()
-                        .HasMaxLength(37)
-                        .HasColumnType("character varying(37)")
-                        .HasColumnName("machine_name");
-
-                    b.Property<long?>("OrganizationId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("organization_id");
-
-                    b.Property<Guid?>("ReplacesApiKeyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("replaces_api_key_id");
-
-                    b.Property<int>("State")
-                        .HasColumnType("integer")
-                        .HasColumnName("state");
-
-                    b.Property<string>("UserCode")
-                        .IsRequired()
-                        .HasMaxLength(9)
-                        .HasColumnType("character varying(9)")
-                        .HasColumnName("user_code");
-
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_agent_sign_in_requests");
-
-                    b.HasIndex("ApiKeyId")
-                        .HasDatabaseName("ix_agent_sign_in_requests_api_key_id");
-
-                    b.HasIndex("DeviceCodeHash")
-                        .IsUnique()
-                        .HasDatabaseName("ix_agent_sign_in_requests_device_code_hash");
-
-                    b.HasIndex("OrganizationId")
-                        .HasDatabaseName("ix_agent_sign_in_requests_organization_id");
-
-                    b.HasIndex("ReplacesApiKeyId")
-                        .HasDatabaseName("ix_agent_sign_in_requests_replaces_api_key_id");
-
-                    b.HasIndex("UserCode")
-                        .IsUnique()
-                        .HasDatabaseName("ix_agent_sign_in_requests_user_code");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_agent_sign_in_requests_user_id");
-
-                    b.ToTable("agent_sign_in_requests", (string)null);
-                });
-
             modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.ApiKey", b =>
                 {
                     b.Property<Guid>("Id")
@@ -606,71 +509,6 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Title"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("issues", (string)null);
-                });
-
-            modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.IssueAgentRun", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTime?>("ClaimedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("claimed_at");
-
-                    b.Property<Guid?>("ClaimedByApiKeyId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("claimed_by_api_key_id");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid>("CreatedByUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by_user_id");
-
-                    b.Property<string>("FailureReason")
-                        .HasMaxLength(4096)
-                        .HasColumnType("character varying(4096)")
-                        .HasColumnName("failure_reason");
-
-                    b.Property<DateTime?>("FinishedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("finished_at");
-
-                    b.Property<long>("IssueId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("issue_id");
-
-                    b.Property<int>("State")
-                        .HasColumnType("integer")
-                        .HasColumnName("state");
-
-                    b.HasKey("Id")
-                        .HasName("pk_issue_agent_runs");
-
-                    b.HasIndex("ClaimedByApiKeyId")
-                        .HasDatabaseName("ix_issue_agent_runs_claimed_by_api_key_id");
-
-                    b.HasIndex("CreatedByUserId")
-                        .HasDatabaseName("ix_issue_agent_runs_created_by_user_id");
-
-                    b.HasIndex("IssueId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_issue_agent_runs_issue_id_open")
-                        .HasFilter("state IN (0, 1)");
-
-                    b.HasIndex("State")
-                        .HasDatabaseName("ix_issue_agent_runs_state");
-
-                    b.HasIndex("IssueId", "Id")
-                        .HasDatabaseName("ix_issue_agent_runs_issue_id_id");
-
-                    b.ToTable("issue_agent_runs", (string)null);
                 });
 
             modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.IssueAttachment", b =>
@@ -2411,39 +2249,6 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
                     b.ToTable("updates", (string)null);
                 });
 
-            modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.AgentSignInRequest", b =>
-                {
-                    b.HasOne("Laraue.Apps.Boards.DataAccess.Models.ApiKey", "ApiKey")
-                        .WithMany()
-                        .HasForeignKey("ApiKeyId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .HasConstraintName("fk_agent_sign_in_requests_api_keys_api_key_id");
-
-                    b.HasOne("Laraue.Apps.Boards.DataAccess.Models.Organization", "Organization")
-                        .WithMany()
-                        .HasForeignKey("OrganizationId")
-                        .HasConstraintName("fk_agent_sign_in_requests_organizations_organization_id");
-
-                    b.HasOne("Laraue.Apps.Boards.DataAccess.Models.ApiKey", "ReplacesApiKey")
-                        .WithMany()
-                        .HasForeignKey("ReplacesApiKeyId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .HasConstraintName("fk_agent_sign_in_requests_api_keys_replaces_api_key_id");
-
-                    b.HasOne("Laraue.Apps.Boards.DataAccess.Models.User", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .HasConstraintName("fk_agent_sign_in_requests_users_user_id");
-
-                    b.Navigation("ApiKey");
-
-                    b.Navigation("Organization");
-
-                    b.Navigation("ReplacesApiKey");
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.ApiKey", b =>
                 {
                     b.HasOne("Laraue.Apps.Boards.DataAccess.Models.User", "CreatedByUser")
@@ -2639,35 +2444,6 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
                     b.Navigation("Status");
 
                     b.Navigation("TelegramMessage");
-                });
-
-            modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.IssueAgentRun", b =>
-                {
-                    b.HasOne("Laraue.Apps.Boards.DataAccess.Models.ApiKey", "ClaimedByApiKey")
-                        .WithMany()
-                        .HasForeignKey("ClaimedByApiKeyId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .HasConstraintName("fk_issue_agent_runs_api_keys_claimed_by_api_key_id");
-
-                    b.HasOne("Laraue.Apps.Boards.DataAccess.Models.User", "CreatedByUser")
-                        .WithMany()
-                        .HasForeignKey("CreatedByUserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_issue_agent_runs_users_created_by_user_id");
-
-                    b.HasOne("Laraue.Apps.Boards.DataAccess.Models.Issue", "Issue")
-                        .WithMany("AgentRuns")
-                        .HasForeignKey("IssueId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_issue_agent_runs_issues_issue_id");
-
-                    b.Navigation("ClaimedByApiKey");
-
-                    b.Navigation("CreatedByUser");
-
-                    b.Navigation("Issue");
                 });
 
             modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.IssueAttachment", b =>
@@ -3406,8 +3182,6 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
 
             modelBuilder.Entity("Laraue.Apps.Boards.DataAccess.Models.Issue", b =>
                 {
-                    b.Navigation("AgentRuns");
-
                     b.Navigation("DateAttributes");
 
                     b.Navigation("DateTimeAttributes");

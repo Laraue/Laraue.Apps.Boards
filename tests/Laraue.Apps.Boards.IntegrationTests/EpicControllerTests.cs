@@ -323,35 +323,6 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
     }
 
     [Fact]
-    public async Task Delete_ShouldCancelOpenAgentRun_WhenEpicIssueIsHandedOff()
-    {
-        using var testScope = host.CreateTestScope();
-        var userId = await testScope.CreateUser();
-        var organization = await testScope.InitializeOrganization(userId, org => org
-            .AddSpace(userId, space => space
-                .AddEpic(userId, epic => epic.AddIssue(userId, 0))));
-        var run = new IssueAgentRun
-        {
-            IssueId = organization.GetIssueData(1, 1, 0, 0).Issue.Id,
-            State = AgentRunState.Ready,
-            CreatedAt = DateTime.UtcNow,
-            CreatedByUserId = userId,
-        };
-        testScope.Database.IssueAgentRuns.Add(run);
-        await testScope.Database.SaveChangesAsync();
-
-        await _epicsController
-            .WithOrganizationAuthorization(organization.Id, userId)
-            .Execute(x => x.Delete(organization.GetEpic(1, 1).Id));
-
-        var storedRun = await testScope.Database.IssueAgentRuns
-            .AsNoTracking()
-            .SingleAsyncEF(x => x.Id == run.Id);
-        Assert.Equal(AgentRunState.Cancelled, storedRun.State);
-        Assert.NotNull(storedRun.FinishedAt);
-    }
-
-    [Fact]
     public async Task User_ShouldSearchEpicsWithStatuses_AcrossAllAccessibleSpaces_WhenSpaceKeyNotProvided()
     {
         using var testScope = host.CreateTestScope();

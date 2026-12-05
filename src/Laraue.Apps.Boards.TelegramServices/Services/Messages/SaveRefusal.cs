@@ -20,7 +20,6 @@ public static class SaveRefusal
         IssueLimitExceededException => Phrases.IssueLimitExceeded,
 
         // E.g. an edited message whose card is with the agent: the card keeps the text that was handed off.
-        IssueLockedByAgentRunException => Phrases.IssueLockedByAgentRun,
         AiContentSummarizationException => Phrases.AiSummarizationUnavailable,
         InsufficientTokenBalanceException => Phrases.InsufficientTokenBalance,
         _ => null,

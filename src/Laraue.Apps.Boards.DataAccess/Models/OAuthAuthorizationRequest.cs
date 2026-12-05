@@ -8,7 +8,7 @@ namespace Laraue.Apps.Boards.DataAccess.Models;
 /// client identified by its Client ID Metadata Document. The client sends the person to the authorize endpoint, the
 /// person allows or denies it on the consent page for an organization, and the client exchanges the code for its
 /// token - an <see cref="ApiKey"/> created for that person and organization, returned once and never stored raw.
-/// Like <see cref="AgentSignInRequest"/>, a way to hand out an organization-scoped Boards key; a general sign-in
+/// It only hands out an organization-scoped Boards key; a general sign-in
 /// server still belongs to Laraue.Apps.Identity.
 /// </summary>
 public class OAuthAuthorizationRequest

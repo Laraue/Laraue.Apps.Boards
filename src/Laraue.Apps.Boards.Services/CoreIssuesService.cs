@@ -37,7 +37,7 @@ public interface ICoreIssuesService
     /// actually set on it are touched and logged to history. One method regardless of whether
     /// the caller is doing a full Web API edit (content + assignee + attributes + attachments
     /// all at once) or a narrow Telegram sync (content only, or linking one already-stored
-    /// attachment). Throws <see cref="IssueLockedByAgentRunException"/> while the issue has an open agent run.
+    /// attachment).
     /// </summary>
     Task Update(
         long issueId,
@@ -46,8 +46,8 @@ public interface ICoreIssuesService
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Soft-deletes the issue, records it in history and cancels its open agent run - an open run doesn't block
-    /// deletion, only edits (BRD-376). Requires a transaction (the epic's status is recalculated under a lock).
+    /// Soft-deletes the issue, records it in history. Requires a transaction (the epic's status is recalculated
+    /// under a lock).
     /// </summary>
     Task Delete(
         long id,
@@ -56,8 +56,7 @@ public interface ICoreIssuesService
 
     /// <summary>
     /// The issue part of an epic or space delete: soft-deletes the active issues in <paramref name="statusIds"/>,
-    /// writes a delete entry to each one's history and cancels their open agent runs. Issues deleted earlier keep
-    /// their own deletion. Doesn't recalculate epic statuses - the epics are being deleted too. Requires a
+    /// writes a delete entry to each one's history. Issues deleted earlier keep their own deletion. Doesn't recalculate epic statuses - the epics are being deleted too. Requires a
     /// transaction.
     /// </summary>
     Task DeleteInStatuses(
@@ -124,29 +123,19 @@ public class CoreIssuesService(
     IMemberProfileReader memberProfileReader,
     ICoreEpicStateService epicStateService,
     BoardsMetrics metrics,
-    IStorageReferenceOutbox storageReferenceOutbox,
-    ICoreAgentRunsService agentRunsService)
+    IStorageReferenceOutbox storageReferenceOutbox)
     : ICoreIssuesService
 {
     /// <summary>
-    /// A Telegram message wins (the bot creates with the sender's user, no key); otherwise an API key means MCP, or
-    /// Agent when the key was issued by agent sign-in; no key means the web app.
+    /// A Telegram message wins (the bot creates with the sender's user, no key); otherwise an API key means MCP and
+    /// no key means the web app.
     /// </summary>
-    private async Task<IssueCreatedVia> GetCreatedVia(
-        Actor actor,
-        IssueCreateRequest request,
-        CancellationToken cancellationToken)
+    private static IssueCreatedVia GetCreatedVia(Actor actor, IssueCreateRequest request)
     {
         if (request.TelegramMessageId is not null)
             return IssueCreatedVia.Telegram;
 
-        if (actor.ApiKeyId is not { } apiKeyId)
-            return IssueCreatedVia.Web;
-
-        var isAgentKey = await context.AgentSignInRequests
-            .AnyAsync(x => x.ApiKeyId == apiKeyId, cancellationToken);
-
-        return isAgentKey ? IssueCreatedVia.Agent : IssueCreatedVia.Mcp;
+        return actor.ApiKeyId is null ? IssueCreatedVia.Web : IssueCreatedVia.Mcp;
     }
 
     public async Task<long> Create(
@@ -192,7 +181,7 @@ public class CoreIssuesService(
             throw new InvalidOperationException("Lexo rank should be set here");
 
         var content = request.Content.GetValueOrDefault();
-        var createdVia = await GetCreatedVia(actor, request, cancellationToken);
+        var createdVia = GetCreatedVia(actor, request);
         var issue = new Issue
         {
             Content = content,
@@ -203,7 +192,7 @@ public class CoreIssuesService(
             UpdatedAt = request.CreatedAt,
             TelegramMessageId = request.TelegramMessageId,
             CreatedVia = createdVia,
-            CreatedByApiKeyId = createdVia is IssueCreatedVia.Mcp or IssueCreatedVia.Agent ? actor.ApiKeyId : null,
+            CreatedByApiKeyId = createdVia is IssueCreatedVia.Mcp ? actor.ApiKeyId : null,
             StatusId = request.StatusId,
             AssigneeId = assigneeId,
             LexoRank = issueLexoRank.ToString(),
@@ -344,8 +333,6 @@ public class CoreIssuesService(
         IssueUpdateRequest request,
         CancellationToken cancellationToken)
     {
-        await EnsureNotLockedByAgentRun(issueId, cancellationToken);
-
         var date = dateTimeProvider.UtcNow;
 
         var issueData = await context.ActiveIssues()
@@ -465,20 +452,6 @@ public class CoreIssuesService(
             await epicStateService.Touch([issueData.EpicId], date, cancellationToken);
     }
 
-    // An open run (Ready or Working) freezes the issue: the agent works from what was handed off. Checked up front,
-    // since some callers (Telegram edit sync) run without a transaction to roll a half-applied update back.
-    private async Task EnsureNotLockedByAgentRun(long issueId, CancellationToken cancellationToken)
-    {
-        var locked = await context.IssueAgentRuns
-            .AnyAsync(
-                x => x.IssueId == issueId
-                    && (x.State == AgentRunState.Ready || x.State == AgentRunState.Working),
-                cancellationToken);
-
-        if (locked)
-            throw new IssueLockedByAgentRunException();
-    }
-
     /// <summary>
     /// Links any number of already-persisted attachments to an issue in one round trip - ids
     /// already linked to any issue are silently skipped. Batched so a Telegram media group with
@@ -529,8 +502,6 @@ public class CoreIssuesService(
             })
             .FirstAsyncEF(cancellationToken);
 
-        await agentRunsService.CancelOpenRuns([id], actor, cancellationToken);
-
         await historyService.Record(
             id,
             LogEntityType.Issue,
@@ -576,8 +547,6 @@ public class CoreIssuesService(
         var issueIds = issues
             .Select(x => x.Id)
             .ToArray();
-
-        await agentRunsService.CancelOpenRuns(issueIds, actor, cancellationToken);
 
         foreach (var organizationIssues in issues.GroupBy(x => x.OrganizationId))
         {

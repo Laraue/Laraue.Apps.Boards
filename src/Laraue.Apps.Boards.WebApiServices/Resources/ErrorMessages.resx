@@ -141,15 +141,6 @@
     <data name="FeedbackServiceUnavailable" xml:space="preserve">
         <value>Feedback can't be sent right now, please try again later.</value>
     </data>
-    <data name="AgentRunHandOffOnlyAssignee" xml:space="preserve">
-        <value>Issue: {0} can be handed to the agent only by its assignee</value>
-    </data>
-    <data name="AgentRunNeedsApiKey" xml:space="preserve">
-        <value>Create an API key for your agent runner first (Account - API keys)</value>
-    </data>
-    <data name="AgentRunCannotSendBack" xml:space="preserve">
-        <value>Only an issue the agent already worked on, with no run open and a board ready for the agent, can be sent back to it</value>
-    </data>
     <data name="InvalidEmailOrPassword" xml:space="preserve">
         <value>Invalid email or password</value>
     </data>
