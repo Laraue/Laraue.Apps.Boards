@@ -136,7 +136,9 @@ public class OrganizationsService(
 
     /// <summary>
     /// The "Getting started" board sign-up made for the user (BRD-398), while it's in this organization and they
-    /// haven't created an issue of their own here: the web app opens it instead of the space page until then.
+    /// haven't created an issue of their own here in the web app: the web app opens it instead of the space page until
+    /// then. Issues from elsewhere don't count: someone who signed up by writing to the bot has one before they ever
+    /// open the app, and the board is where it teaches them.
     /// </summary>
     private async Task<OnboardingBoardDto?> GetOnboardingBoard(
         OrganizationAuthData authData,
@@ -144,7 +146,7 @@ public class OrganizationsService(
     {
         var hasOwnIssues = await context.ActiveIssues()
             .Where(x => x.OwnerId == authData.UserId)
-            .Where(x => x.CreatedVia != IssueCreatedVia.Onboarding)
+            .Where(x => x.CreatedVia == IssueCreatedVia.Web)
             .Where(x => x.Status!.Epic!.Space!.OrganizationId == authData.OrganizationId)
             .AnyAsyncEF(cancellationToken);
 
