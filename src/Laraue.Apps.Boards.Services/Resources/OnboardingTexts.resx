@@ -33,9 +33,6 @@
     <data name="StatusInProgress" xml:space="preserve">
         <value>In Progress</value>
     </data>
-    <data name="StatusReview" xml:space="preserve">
-        <value>Review</value>
-    </data>
     <data name="StatusDone" xml:space="preserve">
         <value>Done</value>
     </data>
@@ -43,7 +40,7 @@
         <value>Drag this card to Done</value>
     </data>
     <data name="HintDragContent" xml:space="preserve">
-        <value>That's how every hint on this board gets done: drag the card to the Done column.
+        <value>That's how every hint on this board gets done: drag the card to the Done column. On a phone, open the card and set its Status to Done.
 
 Columns are issue statuses. You can rename, add or delete them in Board settings. The "My tasks" space can be renamed in its settings.
 

@@ -75,12 +75,6 @@ namespace Laraue.Apps.Boards.Services.Resources {
             }
         }
         
-        internal static string StatusReview {
-            get {
-                return ResourceManager.GetString("StatusReview", resourceCulture);
-            }
-        }
-        
         internal static string StatusDone {
             get {
                 return ResourceManager.GetString("StatusDone", resourceCulture);

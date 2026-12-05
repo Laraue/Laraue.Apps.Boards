@@ -45,7 +45,6 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
             [
                 ("To Do", StatusCategory.Created),
                 ("In Progress", StatusCategory.InProgress),
-                ("Review", StatusCategory.Review),
                 ("Done", StatusCategory.Completed),
             ],
             workspace.Board.Statuses!
@@ -96,7 +95,7 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
         Assert.Equal("Бэклог", workspace.Backlog.Name);
         Assert.Equal("Знакомство", workspace.Board.Name);
         Assert.Equal(
-            ["К выполнению", "В работе", "На проверке", "Готово"],
+            ["К выполнению", "В работе", "Готово"],
             workspace.Board.Statuses!
                 .OrderBy(x => x.SortOrder)
                 .Select(x => x.Name));

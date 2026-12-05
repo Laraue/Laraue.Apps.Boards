@@ -50,7 +50,6 @@ public static class OnboardingWorkspace
     private const string BoardColor = "#4774d4";
     private const string ToDoColor = "#98a2b3";
     private const string InProgressColor = "#4774d4";
-    private const string ReviewColor = "#8a5fc1";
     private const string DoneColor = "#489c61";
 
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru");
@@ -76,12 +75,13 @@ public static class OnboardingWorkspace
         space.Epics!.Single(x => x.IsDefault).Name = Text(nameof(OnboardingTexts.BacklogName));
 
         var toDo = NewStatus(Text(nameof(OnboardingTexts.StatusToDo)), ToDoColor, StatusCategory.Created, 0);
-        var done = NewStatus(Text(nameof(OnboardingTexts.StatusDone)), DoneColor, StatusCategory.Completed, 3);
+        var done = NewStatus(Text(nameof(OnboardingTexts.StatusDone)), DoneColor, StatusCategory.Completed, 2);
+        // Three columns, no Review: with four, Done is past the right edge on a laptop screen, and the first card
+        // asks to drag it there.
         var statuses = new List<StatusEntity>
         {
             toDo,
             NewStatus(Text(nameof(OnboardingTexts.StatusInProgress)), InProgressColor, StatusCategory.InProgress, 1),
-            NewStatus(Text(nameof(OnboardingTexts.StatusReview)), ReviewColor, StatusCategory.Review, 2),
             done,
         };
 
