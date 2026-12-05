@@ -822,14 +822,14 @@ namespace Laraue.Apps.Boards.TelegramServices.Resources {
         ///
         ///How it works:
         ///1. Send or forward a message
-        ///2. 👍 = added to your board
+        ///2. I reply with the new card and a link to it
         ///3. Edit the message and I&apos;ll react with ❤ and update the card (deleting the message won&apos;t delete the card)
+        ///
+        ///🧭 New here? Open the app with the button below: the Getting started board walks you through the rest.
         ///
         ///📖 Docs: https://boards.laraue.com/en/documentation
         ///
-        ///🔍 Search from any chat: type @msgboard_bot followed by your search, right in the message field.
-        ///
-        ///Full-tex [rest of string was truncated]&quot;;.
+        ///🔍 Search from any c [rest of string was truncated]&quot;;.
         /// </summary>
         internal static string Start {
             get {

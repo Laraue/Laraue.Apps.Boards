@@ -67,8 +67,10 @@ I turn your Telegram messages into an organized Kanban board. Send or forward me
 
 How it works:
 1. Send or forward a message
-2. 👍 = added to your board
+2. I reply with the new card and a link to it
 3. Edit the message and I'll react with ❤ and update the card (deleting the message won't delete the card)
+
+🧭 New here? Open the app with the button below: the Getting started board walks you through the rest.
 
 📖 Docs: https://boards.laraue.com/en/documentation
 
