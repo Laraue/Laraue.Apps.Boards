@@ -136,6 +136,10 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
         Assert.Equal(SignUpVia.Bot, workspace.User.SignUpVia);
         Assert.Equal("Done", workspace.TelegramCard.StatusName);
         Assert.StartsWith("You already use the bot", workspace.TelegramCard.Issue.Content);
+        // Their messages are issues already, so the card is about adding one in the app.
+        var createIssueCard = Assert.Single(workspace.Cards, x => x.Hint == OnboardingHint.CreateIssue);
+        Assert.Equal("Add an issue in the app", createIssueCard.Issue.Title);
+        Assert.StartsWith("The messages you send the bot become issues.", createIssueCard.Issue.Content);
         Assert.All(
             workspace.Cards.Where(x => x.Hint != OnboardingHint.Telegram),
             card => Assert.Equal("To Do", card.StatusName));
@@ -217,6 +221,37 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
         var organization = await GetOrganization(workspace.Organization.Id, userId);
 
         Assert.Null(organization.OnboardingBoard);
+    }
+
+    [Fact]
+    public async Task GetOrganization_ShouldReturnOnboardingBoard_WhenOwnIssueCameFromTelegram()
+    {
+        using var testScope = host.CreateTestScope();
+        var service = testScope.Services.GetRequiredService<ICoreUserService>();
+        var userId = await service.SignUpAsync(
+            testScope.Database,
+            new TelegramUserProfile(108, "bot_user", "Bot", "User", "en"));
+        var workspace = await LoadWorkspace(testScope, userId);
+
+        await _spacesController
+            .WithOrganizationAuthorization(workspace.Organization.Id, userId)
+            .Execute(x => x.CreateBacklogIssue(
+                "TSK",
+                new CreateBacklogIssueRequest
+                {
+                    Title = "A message sent to the bot",
+                    Content = "",
+                    AssigneeId = userId,
+                }));
+        // Created as the bot creates them: someone who signs up by writing to the bot has one before opening the app.
+        await testScope.Database.Issues
+            .Where(x => x.OwnerId == userId && x.CreatedVia == IssueCreatedVia.Web)
+            .ExecuteUpdateAsync(x => x.SetProperty(issue => issue.CreatedVia, IssueCreatedVia.Telegram));
+
+        var organization = await GetOrganization(workspace.Organization.Id, userId);
+
+        Assert.NotNull(organization.OnboardingBoard);
+        Assert.Equal(workspace.Board.Id, organization.OnboardingBoard.Id);
     }
 
     [Fact]

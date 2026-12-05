@@ -51,17 +51,17 @@
     </data>
     <data name="HintTelegramLinkContent" xml:space="preserve">
         <value>1. Подключите Telegram: [Личный профиль → Способы входа](/account).
-2. Перешлите боту [@msgboard_bot](https://t.me/msgboard_bot) любое сообщение. Оно появится в [бэклоге пространства «Мои задачи»]({0}) вместе с фото и автором.
+2. Перешлите боту [@msgboard_bot](https://t.me/msgboard_bot) любое сообщение. Оно появится в [бэклоге пространства «Мои задачи»]({0}) вместе с текстом и фото.
 
 В групповом чате добавьте бота, выполните /link и отвечайте командой /save на сообщения, которые нужно сохранить.</value>
     </data>
     <data name="HintTelegramLinkedContent" xml:space="preserve">
-        <value>Перешлите боту [@msgboard_bot](https://t.me/msgboard_bot) любое сообщение. Оно появится в [бэклоге пространства «Мои задачи»]({0}) вместе с фото и автором.
+        <value>Перешлите боту [@msgboard_bot](https://t.me/msgboard_bot) любое сообщение. Оно появится в [бэклоге пространства «Мои задачи»]({0}) вместе с текстом и фото.
 
 В групповом чате добавьте бота, выполните /link и отвечайте командой /save на сообщения, которые нужно сохранить.</value>
     </data>
     <data name="HintTelegramBotContent" xml:space="preserve">
-        <value>Вы уже пользуетесь ботом: всё, что вы пересылаете [@msgboard_bot](https://t.me/msgboard_bot), попадает в [бэклог пространства «Мои задачи»]({0}) вместе с фото и автором.
+        <value>Вы уже пользуетесь ботом: всё, что вы пересылаете [@msgboard_bot](https://t.me/msgboard_bot), попадает в [бэклог пространства «Мои задачи»]({0}) вместе с текстом и фото.
 
 В групповом чате добавьте бота, выполните /link и отвечайте командой /save на сообщения, которые нужно сохранить.</value>
     </data>
@@ -78,6 +78,12 @@
     </data>
     <data name="HintCreateIssueContent" xml:space="preserve">
         <value>Нажмите «Добавить задачу» вверху или «+» в колонке доски. На странице «Все задачи» собраны задачи из всех пространств.</value>
+    </data>
+    <data name="HintCreateIssueBotTitle" xml:space="preserve">
+        <value>Добавьте задачу в приложении</value>
+    </data>
+    <data name="HintCreateIssueBotContent" xml:space="preserve">
+        <value>Сообщения, которые вы отправляете боту, становятся задачами. В приложении нажмите «Добавить задачу» вверху или «+» в колонке доски. На странице «Все задачи» собраны задачи из всех пространств.</value>
     </data>
     <data name="HintInviteTitle" xml:space="preserve">
         <value>Позовите коллегу</value>

@@ -51,17 +51,17 @@ When you no longer need the hints, delete this board: issues elsewhere aren't af
     </data>
     <data name="HintTelegramLinkContent" xml:space="preserve">
         <value>1. Connect Telegram: [Personal profile → Sign-in methods](/account).
-2. Forward any message to [@msgboard_bot](https://t.me/msgboard_bot). It lands in [the backlog of "My tasks"]({0}) with its photos and author.
+2. Forward any message to [@msgboard_bot](https://t.me/msgboard_bot). It lands in [the backlog of "My tasks"]({0}) with its text and photos.
 
 In a group chat, add the bot, run /link and reply /save to the messages you want to keep.</value>
     </data>
     <data name="HintTelegramLinkedContent" xml:space="preserve">
-        <value>Forward any message to [@msgboard_bot](https://t.me/msgboard_bot). It lands in [the backlog of "My tasks"]({0}) with its photos and author.
+        <value>Forward any message to [@msgboard_bot](https://t.me/msgboard_bot). It lands in [the backlog of "My tasks"]({0}) with its text and photos.
 
 In a group chat, add the bot, run /link and reply /save to the messages you want to keep.</value>
     </data>
     <data name="HintTelegramBotContent" xml:space="preserve">
-        <value>You already use the bot: whatever you forward to [@msgboard_bot](https://t.me/msgboard_bot) lands in [the backlog of "My tasks"]({0}) with its photos and author.
+        <value>You already use the bot: whatever you forward to [@msgboard_bot](https://t.me/msgboard_bot) lands in [the backlog of "My tasks"]({0}) with its text and photos.
 
 In a group chat, add the bot, run /link and reply /save to the messages you want to keep.</value>
     </data>
@@ -78,6 +78,12 @@ Write a comment below: it shows up under Comments, and every change to the issue
     </data>
     <data name="HintCreateIssueContent" xml:space="preserve">
         <value>Use the Add issue button at the top, or + in a board column. All issues shows the issues from every space together.</value>
+    </data>
+    <data name="HintCreateIssueBotTitle" xml:space="preserve">
+        <value>Add an issue in the app</value>
+    </data>
+    <data name="HintCreateIssueBotContent" xml:space="preserve">
+        <value>The messages you send the bot become issues. In the app, use the Add issue button at the top, or + in a board column. All issues shows the issues from every space together.</value>
     </data>
     <data name="HintInviteTitle" xml:space="preserve">
         <value>Invite a colleague</value>

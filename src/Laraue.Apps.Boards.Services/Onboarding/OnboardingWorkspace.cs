@@ -93,6 +93,15 @@ public static class OnboardingWorkspace
         };
         var telegramDone = telegramHint == TelegramHintVariant.SignedUpViaBot;
 
+        // Someone who signed up by writing to the bot has added issues already, or is about to: their card is about
+        // adding one in the app rather than a first one.
+        var createIssueTitle = telegramDone
+            ? nameof(OnboardingTexts.HintCreateIssueBotTitle)
+            : nameof(OnboardingTexts.HintCreateIssueTitle);
+        var createIssueContent = telegramDone
+            ? nameof(OnboardingTexts.HintCreateIssueBotContent)
+            : nameof(OnboardingTexts.HintCreateIssueContent);
+
         // Where forwarded messages land, linked from the Telegram hint. The organization's slug can change later, but
         // the hints are for the first days.
         var backlogPath = WebAppPaths.SpaceBacklog(organization.Slug, organization.SlugPostfix, SpaceKey);
@@ -102,7 +111,7 @@ public static class OnboardingWorkspace
             new HintCard(OnboardingHint.Drag, nameof(OnboardingTexts.HintDragTitle), nameof(OnboardingTexts.HintDragContent), toDo),
             new HintCard(OnboardingHint.Telegram, nameof(OnboardingTexts.HintTelegramTitle), telegramContent, telegramDone ? done : toDo),
             new HintCard(OnboardingHint.OpenIssue, nameof(OnboardingTexts.HintOpenIssueTitle), nameof(OnboardingTexts.HintOpenIssueContent), toDo),
-            new HintCard(OnboardingHint.CreateIssue, nameof(OnboardingTexts.HintCreateIssueTitle), nameof(OnboardingTexts.HintCreateIssueContent), toDo),
+            new HintCard(OnboardingHint.CreateIssue, createIssueTitle, createIssueContent, toDo),
             new HintCard(OnboardingHint.Invite, nameof(OnboardingTexts.HintInviteTitle), nameof(OnboardingTexts.HintInviteContent), toDo),
         };
 

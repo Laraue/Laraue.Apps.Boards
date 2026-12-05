@@ -141,6 +141,18 @@ namespace Laraue.Apps.Boards.Services.Resources {
             }
         }
         
+        internal static string HintCreateIssueBotTitle {
+            get {
+                return ResourceManager.GetString("HintCreateIssueBotTitle", resourceCulture);
+            }
+        }
+        
+        internal static string HintCreateIssueBotContent {
+            get {
+                return ResourceManager.GetString("HintCreateIssueBotContent", resourceCulture);
+            }
+        }
+        
         internal static string HintInviteTitle {
             get {
                 return ResourceManager.GetString("HintInviteTitle", resourceCulture);
