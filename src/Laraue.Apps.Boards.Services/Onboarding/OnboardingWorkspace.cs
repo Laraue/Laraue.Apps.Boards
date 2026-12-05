@@ -93,6 +93,10 @@ public static class OnboardingWorkspace
         };
         var telegramDone = telegramHint == TelegramHintVariant.SignedUpViaBot;
 
+        // Where forwarded messages land, linked from the Telegram hint. The organization's slug can change later, but
+        // the hints are for the first days.
+        var backlogPath = $"/organizations/{organization.Slug}-{organization.SlugPostfix}/spaces/{SpaceKey}/backlog";
+
         var cards = new[]
         {
             new HintCard(OnboardingHint.Drag, nameof(OnboardingTexts.HintDragTitle), nameof(OnboardingTexts.HintDragContent), toDo),
@@ -113,7 +117,9 @@ public static class OnboardingWorkspace
             {
                 Title = Text(card.TitleName),
                 IsTitleSetExplicitly = true,
-                Content = Text(card.ContentName),
+                Content = card.Hint == OnboardingHint.Telegram
+                    ? string.Format(culture, Text(card.ContentName), backlogPath)
+                    : Text(card.ContentName),
                 OwnerId = userId,
                 AssigneeId = userId,
                 CreatedAt = timestamp,

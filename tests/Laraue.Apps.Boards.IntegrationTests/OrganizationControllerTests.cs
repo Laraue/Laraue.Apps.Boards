@@ -598,15 +598,22 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
             Name = "Org 1",
             OwnerId = ownerId,
             JoinCode = "abc",
-            Color = "#ffffff"
+            Color = "#ffffff",
+            Slug = "org",
+            SlugPostfix = "AB12",
         };
         
         testScope.Database.Organizations.Add(organization);
         await testScope.Database.SaveChangesAsync();
 
-        await _organizationsController
+        var joined = await _organizationsController
             .WithUserAuthorization(newUserId)
             .Execute(x => x.Join("abc"));
+
+        // The web app opens the organization by its address right after joining.
+        Assert.Equal(organization.Id, joined.Id);
+        Assert.Equal("org", joined.Slug);
+        Assert.Equal("AB12", joined.SlugPostfix);
         
         var organizationUsers = await testScope.Database.OrganizationUsers.ToListAsyncEF();
         var organizationUser = Assert.Single(organizationUsers);

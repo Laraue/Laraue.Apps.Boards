@@ -28,7 +28,11 @@ public interface IOrganizationsService
         CreateOrganizationRequest request,
         CancellationToken cancellationToken);
 
-    Task Join(
+    /// <summary>
+    /// Adds the user to the organization the code belongs to and returns it, so the web app can open it. A new
+    /// member has no permissions until an admin gives them (BRD-398).
+    /// </summary>
+    Task<JoinOrganizationResponse> Join(
         JoinOrganizationRequest request,
         CancellationToken cancellationToken);
 
@@ -184,7 +188,7 @@ public class OrganizationsService(
             cancellationToken);
     }
 
-    public async Task Join(JoinOrganizationRequest request, CancellationToken cancellationToken)
+    public async Task<JoinOrganizationResponse> Join(JoinOrganizationRequest request, CancellationToken cancellationToken)
     {
         var organizationId = await coreOrganizationsService.GetOrganizationIdByJoinCode(
             request.JoinCode,
@@ -203,6 +207,16 @@ public class OrganizationsService(
             organizationId.Value,
             request.UserId,
             cancellationToken);
+
+        return await context.Organizations
+            .Where(x => x.Id == organizationId.Value)
+            .Select(x => new JoinOrganizationResponse
+            {
+                Id = x.Id,
+                Slug = x.Slug,
+                SlugPostfix = x.SlugPostfix,
+            })
+            .FirstAsync(cancellationToken);
     }
 
     public async Task Leave(LeaveOrganizationRequest request, CancellationToken cancellationToken)
@@ -437,6 +451,16 @@ public record UpdateMemberProfileRequest
     [MinLength(7)]
     [MaxLength(7)]
     public required string Color { get; set; }
+}
+
+/// <summary>
+/// The organization just joined: its id, and the slug parts the web app builds its address from.
+/// </summary>
+public record JoinOrganizationResponse
+{
+    public long Id { get; init; }
+    public required string Slug { get; init; }
+    public required string SlugPostfix { get; init; }
 }
 
 public record JoinOrganizationRequest

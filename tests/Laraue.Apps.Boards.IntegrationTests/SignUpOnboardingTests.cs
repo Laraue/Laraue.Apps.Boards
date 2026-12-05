@@ -72,6 +72,11 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
 
         // Connected, but never wrote to the bot.
         Assert.StartsWith("Forward any message to [@msgboard_bot]", workspace.TelegramCard.Issue.Content);
+        // Where forwarded messages land is a link to the space's backlog.
+        var organizationKey = $"{workspace.Organization.Slug}-{workspace.Organization.SlugPostfix}";
+        Assert.Contains(
+            $"[the backlog of \"My tasks\"](/organizations/{organizationKey}/spaces/TSK/backlog)",
+            workspace.TelegramCard.Issue.Content);
     }
 
     [Fact]

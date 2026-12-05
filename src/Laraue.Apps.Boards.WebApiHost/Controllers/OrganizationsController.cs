@@ -42,7 +42,7 @@ public class OrganizationsController(
     }
 
     [HttpPost("join/{code}")]
-    public Task Join(
+    public Task<JoinOrganizationResponse> Join(
         string code,
         CancellationToken cancellationToken = default)
     {
