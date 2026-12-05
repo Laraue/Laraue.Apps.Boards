@@ -611,7 +611,8 @@ Lets a program (e.g. Claude via a remote MCP connector) act as an organization m
   `Destructive` (true when it removes or replaces data: `edit_*`, `delete_*`) and `Idempotent` - the Claude connector
   directory requires a title and readOnly/destructive hints (BRD-362). `McpToolAnnotationsTests` checks every tool.
 - `McpServerOptions.ServerInstructions` (`McpServerInstructions.cs`) goes to every client - keep it a short overview;
-  per-tool details belong in `[Description]`.
+  per-tool details belong in `[Description]`. Some clients cut it off, so it stays within 2048 characters
+  (`McpServerInstructionsTests`).
 - `server.json` (MCP registry manifest, published with `mcp-publisher`) is the single source of name/title/description/
   version/auth header: embedded as `ServerManifest` and served by `GET /mcp/server-card` (URL from
   `ServerCard:PublicMcpUrl`). Bump the version there - major for breaking tool changes (2.0.0 renames, 3.0.0 comment
