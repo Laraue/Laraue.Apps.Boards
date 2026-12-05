@@ -79,6 +79,12 @@
     <data name="HintCreateIssueContent" xml:space="preserve">
         <value>Нажмите «Добавить задачу» вверху или «+» в колонке доски. На странице «Все задачи» собраны задачи из всех пространств.</value>
     </data>
+    <data name="HintCreateIssueBotTitle" xml:space="preserve">
+        <value>Добавьте задачу в приложении</value>
+    </data>
+    <data name="HintCreateIssueBotContent" xml:space="preserve">
+        <value>Сообщения, которые вы отправляете боту, становятся задачами. В приложении нажмите «Добавить задачу» вверху или «+» в колонке доски. На странице «Все задачи» собраны задачи из всех пространств.</value>
+    </data>
     <data name="HintInviteTitle" xml:space="preserve">
         <value>Позовите коллегу</value>
     </data>

@@ -79,6 +79,12 @@ Write a comment below: it shows up under Comments, and every change to the issue
     <data name="HintCreateIssueContent" xml:space="preserve">
         <value>Use the Add issue button at the top, or + in a board column. All issues shows the issues from every space together.</value>
     </data>
+    <data name="HintCreateIssueBotTitle" xml:space="preserve">
+        <value>Add an issue in the app</value>
+    </data>
+    <data name="HintCreateIssueBotContent" xml:space="preserve">
+        <value>The messages you send the bot become issues. In the app, use the Add issue button at the top, or + in a board column. All issues shows the issues from every space together.</value>
+    </data>
     <data name="HintInviteTitle" xml:space="preserve">
         <value>Invite a colleague</value>
     </data>

@@ -136,6 +136,10 @@ public class SignUpOnboardingTests(WebApiTestHost host) : IClassFixture<WebApiTe
         Assert.Equal(SignUpVia.Bot, workspace.User.SignUpVia);
         Assert.Equal("Done", workspace.TelegramCard.StatusName);
         Assert.StartsWith("You already use the bot", workspace.TelegramCard.Issue.Content);
+        // Their messages are issues already, so the card is about adding one in the app.
+        var createIssueCard = Assert.Single(workspace.Cards, x => x.Hint == OnboardingHint.CreateIssue);
+        Assert.Equal("Add an issue in the app", createIssueCard.Issue.Title);
+        Assert.StartsWith("The messages you send the bot become issues.", createIssueCard.Issue.Content);
         Assert.All(
             workspace.Cards.Where(x => x.Hint != OnboardingHint.Telegram),
             card => Assert.Equal("To Do", card.StatusName));
