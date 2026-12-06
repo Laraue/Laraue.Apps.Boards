@@ -16,7 +16,7 @@ using User = Telegram.Bot.Types.User;
 namespace Laraue.Apps.Boards.IntegrationTests;
 
 /// <summary>
-/// BRD-408: an introduction sent once after a user's first card, and /hints - the tour of the bot's features, one
+/// BRD-408: an introduction sent once after a user's first card, and /help - the tour of the bot's features, one
 /// message paged with Back / Next.
 /// </summary>
 public class BotTourTests : TelegramIntegrationTest
@@ -35,7 +35,7 @@ public class BotTourTests : TelegramIntegrationTest
         var intro = Assert.Single(Intros(host));
         Assert.Equal(DefaultUser.Id, intro.ChatId.Identifier);
         Assert.StartsWith("🎉 Nice, your first card is saved!", intro.Text);
-        Assert.Contains("/hints", intro.Text);
+        Assert.Contains("/help", intro.Text);
         Assert.Null(intro.ReplyMarkup);
 
         var db = host.CreateScope().GetDatabaseContext();
@@ -45,7 +45,7 @@ public class BotTourTests : TelegramIntegrationTest
     }
 
     [Fact]
-    public async Task HandleHintsCommand_ShouldSendFirstHint_WhenUserAsksAnyTime()
+    public async Task HandleHelpCommand_ShouldSendFirstHint_WhenUserAsksAnyTime()
     {
         using var host = GetTelegramTestHost();
 
@@ -56,7 +56,7 @@ public class BotTourTests : TelegramIntegrationTest
             {
                 From = DefaultUser,
                 Id = 1,
-                Text = "/hints",
+                Text = "/help",
                 Chat = DefaultUserChat,
                 Date = DateTime.UtcNow,
                 Entities = [new MessageEntity { Type = MessageEntityType.BotCommand, Offset = 0, Length = 6 }],
@@ -134,7 +134,7 @@ public class BotTourTests : TelegramIntegrationTest
 
         var intro = Assert.Single(Intros(host));
         Assert.StartsWith("🎉 Отлично, первая карточка сохранена!", intro.Text);
-        Assert.Contains("/hints", intro.Text);
+        Assert.Contains("/help", intro.Text);
     }
 
     [Fact]

@@ -51,7 +51,7 @@ public enum BotMessageKind
 
     /// <summary>
     /// The introduction (BRD-408) sent after the user's first card from their private chat: the card is saved, edits
-    /// update it, and /hints opens the tour of the bot's features.
+    /// update it, and /help opens the tour of the bot's features.
     /// </summary>
     Tour = 4,
 }

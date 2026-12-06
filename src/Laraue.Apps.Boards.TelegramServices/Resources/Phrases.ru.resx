@@ -74,9 +74,6 @@
     <data name="OpenMiniApp" xml:space="preserve">
         <value>Запустить приложение</value>
     </data>
-    <data name="Help" xml:space="preserve">
-        <value>📖 Документация: https://boards.laraue.com/ru/documentation</value>
-    </data>
     <data name="LinkChangeLink" xml:space="preserve">
         <value>Изменить связь</value>
     </data>
@@ -309,7 +306,7 @@
         <value>💬 {0} · {1} · {2:yyyy-MM-dd HH:mm} UTC</value>
     </data>
     <data name="TourIntro" xml:space="preserve">
-        <value>🎉 Отлично, первая карточка сохранена! Отредактируйте сообщение, и карточка обновится сама. Отправьте /hints, чтобы узнать, что ещё умеет бот.</value>
+        <value>🎉 Отлично, первая карточка сохранена! Отредактируйте сообщение, и карточка обновится сама. Отправьте /help, чтобы узнать, что ещё умеет бот.</value>
     </data>
     <data name="TourHint1Title" xml:space="preserve">
         <value>🔎 Встроенный поиск</value>

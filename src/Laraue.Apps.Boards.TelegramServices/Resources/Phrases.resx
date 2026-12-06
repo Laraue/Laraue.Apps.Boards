@@ -81,9 +81,6 @@ Full-text search, sorting, filtering, and more — right from your boards: {0} (
     <data name="OpenMiniApp" xml:space="preserve">
         <value>Open Message Board</value>
     </data>
-    <data name="Help" xml:space="preserve">
-        <value>📖 Docs: https://boards.laraue.com/en/documentation</value>
-    </data>
     <data name="LinkChangeLink" xml:space="preserve">
         <value>Change link</value>
     </data>
@@ -316,7 +313,7 @@ Confirmation: {2}</value>
         <value>💬 {0} · {1} · {2:yyyy-MM-dd HH:mm} UTC</value>
     </data>
     <data name="TourIntro" xml:space="preserve">
-        <value>🎉 Nice, your first card is saved! Edit the message and the card updates by itself. Send /hints to see what else the bot can do.</value>
+        <value>🎉 Nice, your first card is saved! Edit the message and the card updates by itself. Send /help to see what else the bot can do.</value>
     </data>
     <data name="TourHint1Title" xml:space="preserve">
         <value>🔎 Inline search</value>

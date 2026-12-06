@@ -107,12 +107,12 @@ should this go?" picker); never fails the save.
 
 BRD-408, `IBotTourService` (TelegramServices). Two parts:
 
-- **Introduction**, once per user: a short message ("your first card is saved, edits update it, send /hints") to the
+- **Introduction**, once per user: a short message ("your first card is saved, edits update it, send /help") to the
   private chat after their first confirmed card from it. `BotTipsService.AfterCardCreated` (the single "after a card was
   created" hook) calls it first and skips the tips on that save. Users who had the bot before it shipped get it on their
   next card, since the `Tour` row is what marks it as given. Claimed before sending like the welcome; a Telegram error
   is logged and recorded as `Failed`, and never fails the save. A group save never sends it.
-- **/hints** (private chats), any time and any number of times, so someone who skipped the introduction can come back:
+- **/help** (private chats), any time and any number of times, so someone who skipped the introduction can come back:
   one message with three hints (title, text, "n / 3"), edited in place: `/tour/{page}` (◀ Back / Next ▶, clamped to
   1..3, so a stale or double tap is harmless) and `/tour-done` ("Got it", on every hint, deletes the message). Hints are
   `TourHint{n}Title`/`Text` phrases; the separate-chat hint carries a "📖 Read more" button to the chat settings docs. Only the

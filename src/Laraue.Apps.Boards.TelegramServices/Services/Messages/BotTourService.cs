@@ -17,7 +17,7 @@ namespace Laraue.Apps.Boards.TelegramServices.Services.Messages;
 
 /// <summary>
 /// The bot's tour (BRD-408): after a user's first card from their private chat the bot sends a short introduction
-/// (once per user) that points to /hints. /hints, any time, sends one message with a hint; Back / Next edit that same
+/// (once per user) that points to /help. /help, any time, sends one message with a hint; Back / Next edit that same
 /// message to the previous or next hint. Tips (BRD-367) keep reacting to habits; this is the overview.
 /// </summary>
 public interface IBotTourService
@@ -31,9 +31,9 @@ public interface IBotTourService
     Task<bool> AfterCardCreated(Guid userId, long externalChatId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// /hints: sends the tour's first hint to the chat, whether or not the user saw the introduction.
+    /// /help: sends the tour's first hint to the chat, whether or not the user saw the introduction.
     /// </summary>
-    Task SendHints(long chatId, CancellationToken cancellationToken);
+    Task SendHelp(long chatId, CancellationToken cancellationToken);
 
     /// <summary>
     /// A Back / Next press: shows <paramref name="page"/> (1-based, clamped to the tour's pages) in the same message.
@@ -121,7 +121,7 @@ public sealed class BotTourService(
         }
     }
 
-    public async Task SendHints(long chatId, CancellationToken cancellationToken)
+    public async Task SendHelp(long chatId, CancellationToken cancellationToken)
     {
         await botClient.SendMessage(chatId, Text(1), replyMarkup: Keyboard(1), cancellationToken: cancellationToken);
     }

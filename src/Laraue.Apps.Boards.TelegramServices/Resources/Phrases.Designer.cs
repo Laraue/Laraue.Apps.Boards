@@ -113,15 +113,6 @@ namespace Laraue.Apps.Boards.TelegramServices.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to 📖 Docs: https://boards.laraue.com/en/documentation.
-        /// </summary>
-        internal static string Help {
-            get {
-                return ResourceManager.GetString("Help", resourceCulture);
-            }
-        }
-        
         
         /// <summary>
         ///   Looks up a localized string similar to ← Back.

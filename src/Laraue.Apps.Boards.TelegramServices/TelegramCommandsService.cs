@@ -11,10 +11,6 @@ public interface ITelegramCommandsService
     Task HandleStart(
         ReplyData replyData,
         CancellationToken cancellationToken);
-    
-    Task HandleHelp(
-        ReplyData replyData,
-        CancellationToken cancellationToken);
 }
 
 public class TelegramCommandsService(
@@ -45,14 +41,6 @@ public class TelegramCommandsService(
             {
                 IsDisabled = true,
             },
-            cancellationToken: cancellationToken);
-    }
-
-    public Task HandleHelp(ReplyData replyData, CancellationToken cancellationToken)
-    {
-        return client.SendMessage(
-            replyData.TelegramId,
-            Phrases.Help,
             cancellationToken: cancellationToken);
     }
 }

@@ -7,7 +7,6 @@ public static class TelegramRoutes
     public const string SaveCommand = $"{Commands.Save}(.*)";
     public const string AiSaveCommand = $"{Commands.AiSave}(.*)";
     public const string InfoCommand = $"{Commands.Info}(.*)";
-    public const string HintsCommand = $"{Commands.Hints}(.*)";
     public const string DeleteCommand = $"{Commands.Delete}(.*)";
     
     public const string DeleteConfirm = $"/delete/confirm/{{{Parameters.IssueId}}}";
@@ -46,7 +45,6 @@ public static class TelegramRoutes
         public const string AiSave = "/aisave";
         public const string Info = "/info";
         public const string Delete = "/delete";
-        public const string Hints = "/hints";
     }
 
     /// <summary>
