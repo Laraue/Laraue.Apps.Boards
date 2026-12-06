@@ -142,7 +142,7 @@ public class TelegramLinkSettingsTests : TelegramIntegrationTest
         var organization = await testScope.InitializeOrganization(userId);
         var space = organization.GetSpace(0);
 
-        // "❓ Ask for the epic each time" in the epic picker, then the usual two questions.
+        // "❓ Ask for the board each time" in the epic picker, then the usual two questions.
         var saveModePicker = await host.SendCallbackAsync(AdminUser, Group, MenuMessageId, $"/link/each-time/1/{space.Id}");
         Assert.StartsWith("Choose how the bot should save messages:", saveModePicker.Text);
 

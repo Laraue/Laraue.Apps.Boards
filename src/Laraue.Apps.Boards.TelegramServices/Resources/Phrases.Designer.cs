@@ -934,6 +934,15 @@ namespace Laraue.Apps.Boards.TelegramServices.Resources {
         }
 
         /// <summary>
+        ///   Tour: TourOpenBoard.
+        /// </summary>
+        internal static string TourOpenBoard {
+            get {
+                return ResourceManager.GetString("TourOpenBoard", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Tour: TourBack.
         /// </summary>
         internal static string TourBack {

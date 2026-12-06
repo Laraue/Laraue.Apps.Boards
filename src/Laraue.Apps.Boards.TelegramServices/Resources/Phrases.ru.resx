@@ -56,7 +56,7 @@
     <data name="Start" xml:space="preserve">
         <value>👋 Привет! Я бот Laraue Boards.
 
-Напиши мне или перешли сообщение — я сделаю из него карточку на твоей доске. Отредактируй сообщение — карточка обновится. Подробнее о том, как это работает, можно прочитать здесь: {0}
+Напиши мне или перешли сообщение — я сделаю из него карточку на твоей доске. Отредактируй сообщение — карточка обновится.
 
 Отправь /help, чтобы узнать, что я ещё умею.</value>
     </data>
@@ -88,10 +88,10 @@
         <value>❓ Спрашивать пространство каждый раз</value>
     </data>
     <data name="LinkAskEpicEachTime" xml:space="preserve">
-        <value>❓ Спрашивать эпик каждый раз</value>
+        <value>❓ Спрашивать доску каждый раз</value>
     </data>
     <data name="LinkAskStatusEachTime" xml:space="preserve">
-        <value>❓ Спрашивать статус каждый раз</value>
+        <value>❓ Спрашивать колонку каждый раз</value>
     </data>
     <data name="LinkDestinationChosenEachTime" xml:space="preserve">
         <value>❓ выбирается каждый раз</value>
@@ -128,7 +128,7 @@
         <value>👍 Подтверждать реакцией</value>
     </data>
     <data name="SettingsChangeDestination" xml:space="preserve">
-        <value>📍 Изменить назначение</value>
+        <value>📍 Изменить, куда сохранять</value>
     </data>
     <data name="LinkRequireAdmin" xml:space="preserve">
         <value>Пользователь должен быть администратором группы</value>
@@ -149,7 +149,7 @@
         <value>← Назад</value>
     </data>
     <data name="LinkChooseEpic" xml:space="preserve">
-        <value>Выберите эпик в {0}:</value>
+        <value>Выберите доску в {0}:</value>
     </data>
     <data name="LinkConfirmed" xml:space="preserve">
         <value>✅ Этот чат теперь связан с
@@ -158,7 +158,7 @@
 {1}</value>
     </data>
     <data name="LinkChooseStatus" xml:space="preserve">
-        <value>Выберите статус в {0}:</value>
+        <value>Выберите колонку в {0}:</value>
     </data>
     <data name="LinkUnlinked" xml:space="preserve">
         <value>Этот чат больше не связан ни с одной организацией или пространством.</value>
@@ -191,7 +191,7 @@
         <value>✋ Только через /save</value>
     </data>
     <data name="SaveModeInstructionsEachMessage" xml:space="preserve">
-        <value>Каждое отправленное сюда сообщение будет добавлено как карточка. Хорошо подходит для личного использования, когда разные чаты связаны с разными назначениями.</value>
+        <value>Каждое отправленное сюда сообщение будет добавлено как карточка. Хорошо подходит для личного использования, когда разные чаты сохраняют в разные места.</value>
     </data>
     <data name="SaveModeInstructionsBotMentioned" xml:space="preserve">
         <value>Ответьте на сообщение и отправьте /save, чтобы превратить его в карточку. Хорошо подходит для чатов компании с активным обсуждением, где карточку нужно создавать только иногда.</value>
@@ -292,25 +292,25 @@
         <value>💬 {0} · {1} · {2:yyyy-MM-dd HH:mm} UTC</value>
     </data>
     <data name="TourIntro" xml:space="preserve">
-        <value>🎉 Отлично, первая карточка сохранена! Отредактируйте сообщение, и карточка обновится сама. Отправьте /help, чтобы узнать, что ещё умеет бот.</value>
+        <value>🎉 Отлично, первая карточка сохранена в «{0}»! Отредактируйте сообщение, и карточка обновится; если удалить сообщение, карточка останется. Отправьте /help, чтобы узнать, что ещё умеет бот.</value>
     </data>
     <data name="TourHint1Title" xml:space="preserve">
-        <value>🔎 Встроенный поиск</value>
-    </data>
-    <data name="TourHint1Text" xml:space="preserve">
-        <value>Введите @msgboard_bot и запрос в любом чате, чтобы найти задачу и отправить ссылку на неё.</value>
-    </data>
-    <data name="TourHint2Title" xml:space="preserve">
         <value>⚙️ Режимы чата</value>
     </data>
-    <data name="TourHint2Text" xml:space="preserve">
-        <value>По умолчанию бот сохраняет каждое сообщение из личного чата в бэклог первого пространства. Это можно изменить: бот может не присылать ссылку на карточку или, например, каждый раз спрашивать, куда сохранить сообщение. Отправьте /link, чтобы посмотреть текущие настройки или изменить их.</value>
+    <data name="TourHint1Text" xml:space="preserve">
+        <value>Каждое отправленное сюда сообщение становится карточкой в вашем первом пространстве. Отправьте /link, чтобы это изменить: например, каждый раз спрашивать, куда сохранить, или не присылать ссылку на карточку.</value>
     </data>
-    <data name="TourHint3Title" xml:space="preserve">
+    <data name="TourHint2Title" xml:space="preserve">
         <value>👥 Отдельный чат</value>
     </data>
-    <data name="TourHint3Text" xml:space="preserve">
+    <data name="TourHint2Text" xml:space="preserve">
         <value>Создайте отдельную группу — только для себя или для совместной работы, — добавьте в неё бота и привяжите чат. У каждого чата своя настройка: одна группа может быть блокнотом для заметок, другая — командным чатом, где бот помогает команде.</value>
+    </data>
+    <data name="TourHint3Title" xml:space="preserve">
+        <value>🔎 Встроенный поиск</value>
+    </data>
+    <data name="TourHint3Text" xml:space="preserve">
+        <value>Введите @msgboard_bot и запрос в любом чате, чтобы найти задачу и отправить ссылку на неё.</value>
     </data>
     <data name="TourTrySearch" xml:space="preserve">
         <value>🔎 Попробовать</value>
@@ -326,5 +326,8 @@
     </data>
     <data name="TourDone" xml:space="preserve">
         <value>Понятно</value>
+    </data>
+    <data name="TourOpenBoard" xml:space="preserve">
+        <value>📋 Открыть доску</value>
     </data>
 </root>

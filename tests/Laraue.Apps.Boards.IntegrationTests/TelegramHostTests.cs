@@ -213,7 +213,7 @@ public class TelegramHostTests : TelegramIntegrationTest
             [
                 ("✋ Save only via /save", "/link/settings/save-mode/1"),
                 ("🔗 Confirm with the card link", "/link/settings/reply-mode/1"),
-                ("📍 Change destination", "/link/destination"),
+                ("📍 Change where it saves", "/link/destination"),
                 ("📖 Which to choose?", null),
                 ("Unlink", "/link/unlink"),
                 ("✖ Cancel", "/close-callback"),
@@ -286,11 +286,11 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         // Epics are ordered default-first (see HandleSpaceSelected), so the auto backlog
         // epic's row precedes the explicitly-added one.
-        spaceSelected.CheckMessage($"Choose an epic in {organization.Name} → {space.Name}:");
+        spaceSelected.CheckMessage($"Choose a board in {organization.Name} → {space.Name}:");
         spaceSelected.CheckButtonsSequentially(b => b
             .HasButtonsRow([new ButtonAssert($"📥 {backlogEpic.Name}", $"/link/epic/{backlogEpic.Id}")])
             .HasButtonsRow([new ButtonAssert($"📋 {epic.Name}", $"/link/epic/{epic.Id}")])
-            .HasButtonsRow([new ButtonAssert("❓ Ask for the epic each time", $"/link/each-time/1/{space.Id}")])
+            .HasButtonsRow([new ButtonAssert("❓ Ask for the board each time", $"/link/each-time/1/{space.Id}")])
             .HasButtonsRow([new ButtonAssert("📖 Which to choose?", null)])
             .HasButtonsRow([new ButtonAssert("← Back", $"/link/organization/{organization.Id}")])
             .HasButtonsRow([new ButtonAssert("✖ Cancel", "/close-callback")]));
@@ -301,10 +301,10 @@ public class TelegramHostTests : TelegramIntegrationTest
             messageId,
             $"/link/epic/{epic.Id}");
 
-        epicSelected.CheckMessage($"Choose a status in {organization.Name} → {space.Name} → {epic.Name}:");
+        epicSelected.CheckMessage($"Choose a column in {organization.Name} → {space.Name} → {epic.Name}:");
         epicSelected.CheckButtonsSequentially(b => b
             .HasButtonsRow([new ButtonAssert($"🏷️ {status.Name}", $"/link/status/{status.Id}")])
-            .HasButtonsRow([new ButtonAssert("❓ Ask for the status each time", $"/link/each-time/2/{epic.Id}")])
+            .HasButtonsRow([new ButtonAssert("❓ Ask for the column each time", $"/link/each-time/2/{epic.Id}")])
             .HasButtonsRow([new ButtonAssert("📖 Which to choose?", null)])
             .HasButtonsRow([new ButtonAssert("← Back", $"/link/space/{space.Id}")])
             .HasButtonsRow([new ButtonAssert("✖ Cancel", "/close-callback")]));

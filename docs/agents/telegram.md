@@ -107,16 +107,19 @@ should this go?" picker); never fails the save.
 
 BRD-408, `IBotTourService` (TelegramServices). Two parts:
 
-- **Introduction**, once per user: a short message ("your first card is saved, edits update it, send /help") to the
-  private chat after their first confirmed card from it. `BotTipsService.AfterCardCreated` (the single "after a card was
+- **Introduction**, once per user: a short message ("your first card is saved to «space»; edits update it, deleting the
+  message keeps the card; send /help") to the private chat after their first confirmed card from it, with "📋 Open board"
+  (the space's backlog) and "📖 Read more" (the landing) buttons. The space comes from the user's latest card from that
+  chat; none found, nothing is sent. `/start` itself stays a short greeting with no buttons. `BotTipsService.AfterCardCreated` (the single "after a card was
   created" hook) calls it first and skips the tips on that save. Users who had the bot before it shipped get it on their
   next card, since the `Tour` row is what marks it as given. Claimed before sending like the welcome; a Telegram error
   is logged and recorded as `Failed`, and never fails the save. A group save never sends it.
 - **/help** (private chats), any time and any number of times, so someone who skipped the introduction can come back:
   one message with three hints (title, text, "n / 3"), edited in place: `/tour/{page}` (◀ Back / Next ▶, clamped to
-  1..3, so a stale or double tap is harmless) and `/tour-done` ("Got it", on every hint, deletes the message). Hints are
-  `TourHint{n}Title`/`Text` phrases; the separate-chat hint carries a "📖 Read more" button to the chat settings docs. Only the
+  1..3, so a stale or double tap is harmless) and `/tour-done` ("Got it", on every hint, deletes the message). Hints (1 chat
+  modes, 2 a separate chat, 3 inline search) are `TourHint{n}Title`/`Text` phrases; each has "📖 Read more" to its docs. Only the
   user it was sent to can page it: the private chat's id is the user's own, so a press whose sender isn't the message's
   chat is ignored.
+- User-facing wording avoids tracker terms: an epic is a "board", a status a "column", a destination "where it saves".
 - Tests asserting on every `SendMessageRequest` after a new user's first private save must leave the introduction out
   (it starts with 🎉), as `TelegramReplyModeTests.Replies` does.

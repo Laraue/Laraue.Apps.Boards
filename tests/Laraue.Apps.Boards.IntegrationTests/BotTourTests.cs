@@ -34,9 +34,15 @@ public class BotTourTests : TelegramIntegrationTest
 
         var intro = Assert.Single(Intros(host));
         Assert.Equal(DefaultUser.Id, intro.ChatId.Identifier);
-        Assert.StartsWith("🎉 Nice, your first card is saved!", intro.Text);
+        Assert.StartsWith("🎉 Nice, your first card is saved to «", intro.Text);
+        Assert.Contains("deleting the message keeps the card", intro.Text);
         Assert.Contains("/help", intro.Text);
-        Assert.Null(intro.ReplyMarkup);
+        // Where the card went: the space's backlog, and the landing for more.
+        var buttons = Assert.IsType<InlineKeyboardMarkup>(intro.ReplyMarkup).InlineKeyboard.SelectMany(x => x).ToList();
+        Assert.Equal(["📋 Open board", "📖 Read more"], buttons.Select(x => x.Text));
+        Assert.Contains("/spaces/", buttons[0].Url);
+        Assert.EndsWith("/backlog", buttons[0].Url);
+        Assert.Equal("https://boards.example.com", buttons[1].Url);
 
         var db = host.CreateScope().GetDatabaseContext();
         var message = Assert.Single(await db.UserBotMessages.AsNoTracking().ToListAsyncLinqToDB());
@@ -65,17 +71,13 @@ public class BotTourTests : TelegramIntegrationTest
 
         var hint = Assert.Single(Tours(host));
         Assert.Equal(DefaultUser.Id, hint.ChatId.Identifier);
-        Assert.StartsWith("🔎 Inline search", hint.Text);
+        Assert.StartsWith("⚙️ Chat modes", hint.Text);
         Assert.EndsWith("1 / 3", hint.Text);
         var rows = Assert.IsType<InlineKeyboardMarkup>(hint.ReplyMarkup).InlineKeyboard.ToList();
-        // A button puts the bot's name into the input (an empty query) next to the docs link, then Next only (no Back on the first hint).
-        var searchRow = rows[0].ToArray();
-        var tryIt = searchRow[0];
-        Assert.Equal("🔎 Try it", tryIt.Text);
-        Assert.Equal(string.Empty, tryIt.SwitchInlineQueryCurrentChat);
+        // The docs link, then Next only (no Back on the first hint).
         Assert.Equal(
-            "https://boards.example.com/documentation/integrations/telegram-inline-search",
-            searchRow[1].Url);
+            "https://boards.example.com/documentation/integrations/telegram-chat-settings#use-cases",
+            Assert.Single(rows[0]).Url);
         Assert.Equal("/tour/2", Assert.Single(rows[1]).CallbackData);
         // "Got it" is on every hint.
         Assert.Equal(["/tour-done"], rows[2].Select(x => x.CallbackData));
@@ -133,7 +135,7 @@ public class BotTourTests : TelegramIntegrationTest
         await SendNotes(host, user, DefaultUserChat, 1);
 
         var intro = Assert.Single(Intros(host));
-        Assert.StartsWith("🎉 Отлично, первая карточка сохранена!", intro.Text);
+        Assert.StartsWith("🎉 Отлично, первая карточка сохранена в «", intro.Text);
         Assert.Contains("/help", intro.Text);
     }
 
@@ -167,13 +169,13 @@ public class BotTourTests : TelegramIntegrationTest
 
         var second = host.Requests().OfType<EditMessageTextRequest>().Single();
         Assert.Equal(TourMessageId, second.MessageId);
-        Assert.StartsWith("⚙️ Chat modes", second.Text);
-        Assert.Contains("backlog of your first space", second.Text);
-        Assert.Contains("/link", second.Text);
+        Assert.StartsWith("👥 A separate chat", second.Text);
+        Assert.Contains("add the bot", second.Text);
+        Assert.DoesNotContain("/link", second.Text);
         Assert.EndsWith("2 / 3", second.Text);
         var rows = Assert.IsType<InlineKeyboardMarkup>(second.ReplyMarkup).InlineKeyboard.ToList();
         Assert.Equal(
-            "https://boards.example.com/documentation/integrations/telegram-chat-settings#use-cases",
+            "https://boards.example.com/documentation/integrations/telegram-chat-settings#team-group",
             Assert.Single(rows[0]).Url);
         Assert.Equal(["/tour/1", "/tour/3"], rows[1].Select(x => x.CallbackData));
         Assert.Equal(["/tour-done"], rows[2].Select(x => x.CallbackData));
@@ -181,7 +183,9 @@ public class BotTourTests : TelegramIntegrationTest
         await PressAsync(host, DefaultUser, "/tour/1");
 
         var first = host.Requests().OfType<EditMessageTextRequest>().Last();
-        Assert.StartsWith("🔎 Inline search", first.Text);
+        Assert.StartsWith("⚙️ Chat modes", first.Text);
+        Assert.Contains("first space", first.Text);
+        Assert.Contains("/link", first.Text);
         Assert.EndsWith("1 / 3", first.Text);
     }
 
@@ -193,14 +197,16 @@ public class BotTourTests : TelegramIntegrationTest
         await PressAsync(host, DefaultUser, "/tour/3");
 
         var last = host.Requests().OfType<EditMessageTextRequest>().Single();
-        Assert.StartsWith("👥 A separate chat", last.Text);
-        Assert.Contains("add the bot", last.Text);
-        Assert.DoesNotContain("/link", last.Text);
+        Assert.StartsWith("🔎 Inline search", last.Text);
         Assert.EndsWith("3 / 3", last.Text);
         var rows = Assert.IsType<InlineKeyboardMarkup>(last.ReplyMarkup).InlineKeyboard.ToList();
+        // A button puts the bot's name into the input (an empty query) next to the docs link.
+        var searchRow = rows[0].ToArray();
+        Assert.Equal("🔎 Try it", searchRow[0].Text);
+        Assert.Equal(string.Empty, searchRow[0].SwitchInlineQueryCurrentChat);
         Assert.Equal(
-            "https://boards.example.com/documentation/integrations/telegram-chat-settings#team-group",
-            Assert.Single(rows[0]).Url);
+            "https://boards.example.com/documentation/integrations/telegram-inline-search",
+            searchRow[1].Url);
         // Nothing after the last hint, so Back only, then "Got it".
         Assert.Equal("/tour/2", Assert.Single(rows[1]).CallbackData);
         var gotIt = Assert.Single(rows[2]);

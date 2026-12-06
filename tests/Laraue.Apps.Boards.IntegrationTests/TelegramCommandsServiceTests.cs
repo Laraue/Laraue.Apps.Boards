@@ -12,7 +12,7 @@ public class TelegramCommandsServiceTests
     private const string AppUrl = "https://boards.example.com";
 
     [Fact]
-    public async Task HandleStart_ShouldLinkLandingWithoutButtons_WhenBotStarted()
+    public async Task HandleStart_ShouldReplyWithoutButtons_WhenBotStarted()
     {
         var botClientMock = new Mock<ITelegramBotClient>();
 
@@ -39,10 +39,10 @@ public class TelegramCommandsServiceTests
             new ReplyData(Guid.NewGuid(), 555, 1),
             CancellationToken.None);
 
-        // The landing is linked from the text; the reply carries no buttons.
+        // A short greeting with nothing to press; the first card's introduction links the board and the landing.
         botClientMock.Verify(
             x => x.SendRequest(
-                It.Is<SendMessageRequest>(r => r.ReplyMarkup == null && r.Text.Contains(AppUrl)),
+                It.Is<SendMessageRequest>(r => r.ReplyMarkup == null && r.Text.Contains("/help")),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

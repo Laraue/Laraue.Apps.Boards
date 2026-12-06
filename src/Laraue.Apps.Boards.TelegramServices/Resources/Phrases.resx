@@ -63,7 +63,7 @@
     <data name="Start" xml:space="preserve">
         <value>👋 Hey! I'm the Laraue Boards bot.
 
-Send or forward me a message and I'll turn it into a card on your board. Edit the message and the card updates. You can read more about it here: {0}
+Send or forward me a message and I'll turn it into a card on your board. Edit the message and the card updates.
 
 Send /help to see what else I can do.</value>
     </data>
@@ -95,10 +95,10 @@ Send /help to see what else I can do.</value>
         <value>❓ Ask for the space each time</value>
     </data>
     <data name="LinkAskEpicEachTime" xml:space="preserve">
-        <value>❓ Ask for the epic each time</value>
+        <value>❓ Ask for the board each time</value>
     </data>
     <data name="LinkAskStatusEachTime" xml:space="preserve">
-        <value>❓ Ask for the status each time</value>
+        <value>❓ Ask for the column each time</value>
     </data>
     <data name="LinkDestinationChosenEachTime" xml:space="preserve">
         <value>❓ chosen each time</value>
@@ -135,7 +135,7 @@ Confirmation: {2}</value>
         <value>👍 Confirm with a reaction</value>
     </data>
     <data name="SettingsChangeDestination" xml:space="preserve">
-        <value>📍 Change destination</value>
+        <value>📍 Change where it saves</value>
     </data>
     <data name="LinkRequireAdmin" xml:space="preserve">
         <value>User should be group admin</value>
@@ -156,7 +156,7 @@ Confirmation: {2}</value>
         <value>← Back</value>
     </data>
     <data name="LinkChooseEpic" xml:space="preserve">
-        <value>Choose an epic in {0}:</value>
+        <value>Choose a board in {0}:</value>
     </data>
     <data name="LinkConfirmed" xml:space="preserve">
         <value>✅ This chat is now linked to
@@ -165,7 +165,7 @@ Confirmation: {2}</value>
 {1}</value>
     </data>
     <data name="LinkChooseStatus" xml:space="preserve">
-        <value>Choose a status in {0}:</value>
+        <value>Choose a column in {0}:</value>
     </data>
     <data name="LinkUnlinked" xml:space="preserve">
         <value>This chat is no longer linked to any organization or space.</value>
@@ -198,7 +198,7 @@ Confirmation: {2}</value>
         <value>✋ Only via /save</value>
     </data>
     <data name="SaveModeInstructionsEachMessage" xml:space="preserve">
-        <value>Every message sent here will be added as a card. Nice for solo use, when different chats are linked to different destinations.</value>
+        <value>Every message sent here will be added as a card. Nice for solo use, when different chats save to different places.</value>
     </data>
     <data name="SaveModeInstructionsBotMentioned" xml:space="preserve">
         <value>Reply to a message and send /save to turn it into a card. Nice for company chats with a lot of discussion, where you only sometimes need to create a card from a message.</value>
@@ -299,25 +299,25 @@ Confirmation: {2}</value>
         <value>💬 {0} · {1} · {2:yyyy-MM-dd HH:mm} UTC</value>
     </data>
     <data name="TourIntro" xml:space="preserve">
-        <value>🎉 Nice, your first card is saved! Edit the message and the card updates by itself. Send /help to see what else the bot can do.</value>
+        <value>🎉 Nice, your first card is saved to «{0}»! Edit the message and the card updates; deleting the message keeps the card. Send /help to see what else the bot can do.</value>
     </data>
     <data name="TourHint1Title" xml:space="preserve">
-        <value>🔎 Inline search</value>
-    </data>
-    <data name="TourHint1Text" xml:space="preserve">
-        <value>Type @msgboard_bot and a query in any chat to find an issue and send its link.</value>
-    </data>
-    <data name="TourHint2Title" xml:space="preserve">
         <value>⚙️ Chat modes</value>
     </data>
-    <data name="TourHint2Text" xml:space="preserve">
-        <value>Your private chat with the bot saves each message to the backlog of your first space. You can change that: the bot can save messages without replying with a link, or ask where to save each time. Send /link to see the current setup or change it.</value>
+    <data name="TourHint1Text" xml:space="preserve">
+        <value>Every message you send here becomes a card in your first space. Send /link to change that: ask where to save each time, or don't reply with a link.</value>
     </data>
-    <data name="TourHint3Title" xml:space="preserve">
+    <data name="TourHint2Title" xml:space="preserve">
         <value>👥 A separate chat</value>
     </data>
-    <data name="TourHint3Text" xml:space="preserve">
+    <data name="TourHint2Text" xml:space="preserve">
         <value>Create a separate group, just for yourself or with other people, add the bot to it and link the chat. Every chat has its own setup: one group can be a notebook for separate notes, another a team chat where the bot is a helper.</value>
+    </data>
+    <data name="TourHint3Title" xml:space="preserve">
+        <value>🔎 Inline search</value>
+    </data>
+    <data name="TourHint3Text" xml:space="preserve">
+        <value>Type @msgboard_bot and a query in any chat to find an issue and send its link.</value>
     </data>
     <data name="TourTrySearch" xml:space="preserve">
         <value>🔎 Try it</value>
@@ -333,5 +333,8 @@ Confirmation: {2}</value>
     </data>
     <data name="TourDone" xml:space="preserve">
         <value>Got it</value>
+    </data>
+    <data name="TourOpenBoard" xml:space="preserve">
+        <value>📋 Open board</value>
     </data>
 </root>

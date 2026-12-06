@@ -8,6 +8,7 @@ using Laraue.Telegram.NET.Core.Routing;
 using LinqToDB.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
@@ -50,6 +51,7 @@ public sealed class BotTourService(
     DatabaseContext context,
     ITelegramBotClient botClient,
     IChatSettingsDocs docs,
+    IOptions<AppOptions> appOptions,
     IDateTimeProvider dateTimeProvider,
     ILogger<BotTourService> logger)
     : IBotTourService
@@ -91,13 +93,38 @@ public sealed class BotTourService(
         if (telegramId is null || telegramId.Value != externalChatId)
             return false;
 
+        // The card just saved tells where it went; without it there's nothing to say.
+        var card = await context.ActiveIssues()
+            .Where(x => x.TelegramMessage!.ExternalChatId == externalChatId && x.TelegramMessage.SenderId == userId)
+            .OrderByDescending(x => x.CreatedAt)
+            .Select(x => new
+            {
+                SpaceName = x.IssueNumber!.Space!.Name,
+                SpaceKey = x.IssueNumber.Space.Key,
+                OrganizationSlug = x.IssueNumber.Space.Organization!.Slug,
+                OrganizationSlugPostfix = x.IssueNumber.Space.Organization.SlugPostfix,
+            })
+            .FirstOrDefaultAsyncEF(cancellationToken);
+
+        if (card is null)
+            return false;
+
         // Claimed first, so two saves at once send it once.
         if (!await context.TryClaimBotMessage(userId, BotMessageKind.Tour, dateTimeProvider.UtcNow, cancellationToken))
             return false;
 
         try
         {
-            await botClient.SendMessage(telegramId.Value, Phrases.TourIntro, cancellationToken: cancellationToken);
+            var appUrl = appOptions.Value.Url.TrimEnd('/');
+            var boardUrl = appUrl + WebAppPaths.SpaceBacklog(card.OrganizationSlug, card.OrganizationSlugPostfix, card.SpaceKey);
+
+            await botClient.SendMessage(
+                telegramId.Value,
+                string.Format(Phrases.TourIntro, card.SpaceName),
+                replyMarkup: new InlineKeyboardMarkup(
+                    InlineKeyboardButton.WithUrl(Phrases.TourOpenBoard, boardUrl),
+                    InlineKeyboardButton.WithUrl(Phrases.DocsReadMoreButton, appUrl)),
+                cancellationToken: cancellationToken);
 
             return true;
         }
@@ -195,21 +222,21 @@ public sealed class BotTourService(
     {
         var rows = new List<InlineKeyboardButton[]>();
 
+        // The hints about the chat's modes and about groups have docs sections.
+        if (page == 1)
+            rows.Add([docs.ReadMoreButton(ChatSettingsDocs.Anchors.UseCases)]);
+
+        if (page == 2)
+            rows.Add([docs.ReadMoreButton(ChatSettingsDocs.Anchors.TeamGroup)]);
+
         // The inline search hint: a button that puts the bot's name into the message input of this chat, so the user
         // doesn't type it (tapping @name in a text would open the bot's profile instead).
-        if (page == 1)
+        if (page == 3)
             rows.Add(
             [
                 InlineKeyboardButton.WithSwitchInlineQueryCurrentChat(Phrases.TourTrySearch, string.Empty),
                 docs.InlineSearchReadMoreButton(),
             ]);
-
-        // The hints about the chat's modes and about groups have docs sections.
-        if (page == 2)
-            rows.Add([docs.ReadMoreButton(ChatSettingsDocs.Anchors.UseCases)]);
-
-        if (page == 3)
-            rows.Add([docs.ReadMoreButton(ChatSettingsDocs.Anchors.TeamGroup)]);
 
         var navigation = new List<InlineKeyboardButton>();
 

@@ -20,11 +20,9 @@ public class TelegramCommandsService(
 {
     public Task HandleStart(ReplyData replyData, CancellationToken cancellationToken)
     {
-        var appUrl = options.Value.Url;
-
         return client.SendMessage(
             replyData.TelegramId,
-            string.Format(Phrases.Start, appUrl),
+            Phrases.Start,
             linkPreviewOptions: new LinkPreviewOptions
             {
                 IsDisabled = true,
