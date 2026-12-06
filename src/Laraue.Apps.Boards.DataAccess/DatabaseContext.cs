@@ -248,6 +248,13 @@ public class DatabaseContext : DbContext, IUpdatesQueueDbContext, IInterceptorsD
                 .IsUnique();
 
             entity.HasIndex(x => x.SkippedFileUniqueId);
+
+            // Deleting an attachment (its card, or the image alone) must not be blocked by the Telegram message it came from.
+            entity
+                .HasOne(x => x.Attachment)
+                .WithMany()
+                .HasForeignKey(x => x.AttachmentId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
         
         modelBuilder.Entity<UserOnboarding>(entity =>
