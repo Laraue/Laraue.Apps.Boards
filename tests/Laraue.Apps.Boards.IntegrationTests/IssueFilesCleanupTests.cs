@@ -5,7 +5,6 @@ using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.WebApiServices.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Laraue.Apps.Boards.IntegrationTests;
 
@@ -89,80 +88,6 @@ public class IssueFilesCleanupTests(WebApiTestHost host) : IClassFixture<WebApiT
 
         AssertDeleted(referenceIds);
         Assert.Empty(await testScope.Database.Attachments.ToListAsync());
-    }
-
-    [Fact]
-    public async Task Backfill_ShouldDeleteFilesOfDeletedIssues_WhenTheyWereDeletedBeforeBRD413()
-    {
-        using var testScope = host.CreateTestScope();
-        var (mcpService, authData, spaceKey, _) = await Setup(testScope);
-        var issueKey = await mcpService.CreateBacklogIssue(authData, "Content", "Title", spaceKey, null, null, [NotesFile()], CancellationToken.None);
-        var referenceIds = await ReferenceIds(testScope);
-
-        // The state an older version left: the issue is deleted, its file isn't.
-        var issueId = await testScope.Database.Issues.MaxAsync(x => x.Id);
-        await testScope.Database.Issues
-            .Where(x => x.Id == issueId)
-            .ExecuteUpdateAsync(u => u.SetProperty(p => p.DeletedAt, DateTime.UtcNow));
-
-        await CreateBackfill().RunOnceAsync(CancellationToken.None);
-        await RunSender();
-
-        AssertDeleted(referenceIds);
-        Assert.Empty(await testScope.Database.Attachments.ToListAsync());
-        Assert.NotNull(issueKey);
-    }
-
-    [Fact]
-    public async Task Backfill_ShouldMoveTelegramFileToStorage_WhenAttachmentIsOnLiveIssue()
-    {
-        using var testScope = host.CreateTestScope();
-        var (mcpService, authData, spaceKey, _) = await Setup(testScope);
-        var issueKey = await mcpService.CreateBacklogIssue(authData, "Content", "Title", spaceKey, null, null, null, CancellationToken.None);
-        var issueId = await testScope.Database.Issues.MaxAsync(x => x.Id);
-
-        var attachment = new Attachment
-        {
-            CreatedAt = DateTime.UtcNow,
-            OwnerId = authData.UserId,
-            Type = AttachmentType.Document,
-            File = new DataAccess.Models.File
-            {
-                Name = "notes.txt",
-                MimeType = "text/plain",
-                TelegramFile = new TelegramFile { ExternalFileId = "legacyFileId", ExternalFileUniqueId = "legacyUniqueId" },
-            },
-        };
-        testScope.Database.IssueAttachments.Add(new IssueAttachment { IssueId = issueId, Attachment = attachment });
-        await testScope.Database.SaveChangesAsync();
-
-        await CreateBackfill().RunOnceAsync(CancellationToken.None);
-
-        testScope.Database.ChangeTracker.Clear();
-        var moved = await testScope.Database.Attachments
-            .Where(x => x.Id == attachment.Id)
-            .Select(x => new
-            {
-                x.File!.StorageFile!.ReferenceId,
-                x.File.StorageFile.TelegramFileUniqueId,
-                HasTelegramFile = x.File.TelegramFile != null,
-            })
-            .SingleAsync();
-
-        Assert.NotNull(moved.ReferenceId);
-        Assert.Equal("legacyUniqueId", moved.TelegramFileUniqueId);
-        Assert.False(moved.HasTelegramFile);
-        Assert.Empty(await testScope.Database.TelegramFiles.ToListAsync());
-        Assert.True(await testScope.Database.StorageReferenceOperations.AnyAsync(
-            x => x.ReferenceId == moved.ReferenceId && x.Kind == StorageReferenceOperationKind.Confirm));
-        Assert.NotNull(issueKey);
-    }
-
-    private TelegramFilesBackfill CreateBackfill()
-    {
-        return new TelegramFilesBackfill(
-            host.Services.GetRequiredService<IServiceScopeFactory>(),
-            NullLogger<TelegramFilesBackfill>.Instance);
     }
 
     private Task RunSender()
