@@ -67,7 +67,9 @@ Send or forward me a message and I'll turn it into a card on your board. Edit th
 
 🧭 New here? Open the app with the button below and go through the onboarding.
 
-Send /help to see what else I can do. Your boards are also here: {0} (or open the Mini App 👇)</value>
+Send /help to see what else I can do.
+
+The web version is available at {0}</value>
     </data>
     <data name="OpenMiniApp" xml:space="preserve">
         <value>Open Message Board</value>
