@@ -72,11 +72,9 @@ How it works:
 
 🧭 New here? Open the app with the button below: the Getting started board walks you through the rest.
 
-📖 Docs: https://boards.laraue.com/en/documentation
+Send /help to see what else I can do.
 
-🔍 Search from any chat: type @msgboard_bot followed by your search, right in the message field.
-
-Full-text search, sorting, filtering, and more — right from your boards: {0} (also available as a Mini-App 👇)</value>
+Your boards, with search, sorting and filters: {0} (also available as a Mini-App 👇)</value>
     </data>
     <data name="OpenMiniApp" xml:space="preserve">
         <value>Open Message Board</value>
