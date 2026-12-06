@@ -34,6 +34,27 @@ public class IssueFilesCleanupTests(WebApiTestHost host) : IClassFixture<WebApiT
     }
 
     [Fact]
+    public async Task DeleteIssue_ShouldDeleteFiles_WhenAttachmentCameFromTelegramMessage()
+    {
+        using var testScope = host.CreateTestScope();
+        var (mcpService, authData, spaceKey, _) = await Setup(testScope);
+        var issueKey = await mcpService.CreateBacklogIssue(authData, "Content", "Title", spaceKey, null, null, [NotesFile()], CancellationToken.None);
+        var attachmentId = await testScope.Database.Attachments.Select(x => x.Id).SingleAsync();
+        testScope.Database.TelegramMessages.Add(new TelegramMessage
+        {
+            ExternalMessageId = 1,
+            ExternalChatId = 1,
+            AttachmentId = attachmentId,
+        });
+        await testScope.Database.SaveChangesAsync();
+
+        await mcpService.DeleteIssue(authData, issueKey, CancellationToken.None);
+
+        Assert.Empty(await testScope.Database.Attachments.ToListAsync());
+        Assert.Null(await testScope.Database.TelegramMessages.Select(x => x.AttachmentId).SingleAsync());
+    }
+
+    [Fact]
     public async Task DeleteSpace_ShouldDeleteFilesOfItsIssues_Always()
     {
         using var testScope = host.CreateTestScope();

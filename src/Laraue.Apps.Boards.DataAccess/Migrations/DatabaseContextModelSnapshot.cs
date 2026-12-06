@@ -3102,6 +3102,7 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
                     b.HasOne("Laraue.Apps.Boards.DataAccess.Models.Attachment", "Attachment")
                         .WithMany()
                         .HasForeignKey("AttachmentId")
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_telegram_messages_attachments_attachment_id");
 
                     b.HasOne("Laraue.Apps.Boards.DataAccess.Models.LinkedTelegramChat", "LinkedTelegramChat")
