@@ -63,13 +63,11 @@
     <data name="Start" xml:space="preserve">
         <value>👋 Hey! I'm the Laraue Boards bot.
 
-Send or forward me a message and I'll turn it into a card on your board. Edit the message and the card updates.
+Send or forward me a message and I'll turn it into a card on your board. Edit the message and the card updates. You can read more about it here: {0}
 
 🧭 New here? Open the app with the button below and go through the onboarding.
 
-Send /help to see what else I can do.
-
-The web version is available at {0}</value>
+Send /help to see what else I can do.</value>
     </data>
     <data name="OpenMiniApp" xml:space="preserve">
         <value>Open Laraue Boards</value>
