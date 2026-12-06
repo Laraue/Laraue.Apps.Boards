@@ -861,13 +861,25 @@ public class CoreIssuesService(
 
         // A moved issue goes to the top of its new column, otherwise it keeps its old place among the
         // older issues and the user has to scroll to find it (BRD-412).
-        var movedIssueIds = issuesToUpdate.Select(x => x.Id).ToArray();
-        if (movedIssueIds.Length > 0)
+        if (issuesToUpdate.Count > 0)
         {
-            await organizationConcurrencyControlService.ExecuteIssueRankRelatedOperation(
-                newStatusData.OrganizationId,
-                () => MoveIssuesToTopAsync(newStatusData.OrganizationId, movedIssueIds, ct),
-                ct);
+            var movedIssueIds = issuesToUpdate.Select(x => x.Id).ToArray();
+            var movedIssueIdsByRank = await context.ActiveIssues()
+                .Where(i => ((IEnumerable<long>)movedIssueIds).Contains(i.Id))
+                .OrderBy(i => i.LexoRank)
+                .Select(i => i.Id)
+                .ToArrayAsyncEF(ct);
+
+            var topIssueId = await context.ActiveIssues()
+                .Where(i => i.StatusId == newStatusId)
+                .Where(i => !((IEnumerable<long>)movedIssueIds).Contains(i.Id))
+                .OrderBy(i => i.LexoRank)
+                .Select(i => (long?)i.Id)
+                .FirstOrDefaultAsyncEF(ct);
+
+            // An empty column has no issue to be placed before.
+            if (topIssueId is not null)
+                await UpdateIssuesOrder(movedIssueIdsByRank, topIssueId.Value, OrderTargetType.Before, ct);
         }
 
         // A status can belong to another epic, so the epics the issues left change too.
@@ -975,45 +987,6 @@ public class CoreIssuesService(
         }
         
         return oldToNewKeyMap;
-    }
-
-    /// <summary>
-    /// Gives the issues ranks lower than any other issue of the organization, keeping their relative order.
-    /// </summary>
-    private async Task MoveIssuesToTopAsync(long organizationId, long[] issueIds, CancellationToken ct)
-    {
-        var lowestRankString = await context.ActiveIssues()
-            .Where(x => x.Status!.Epic!.Space!.OrganizationId == organizationId)
-            .Where(x => !((IEnumerable<long>)issueIds).Contains(x.Id))
-            .OrderBy(x => x.LexoRank)
-            .Select(x => x.LexoRank)
-            .FirstOrDefaultAsyncEF(ct);
-
-        var orderedIssueIds = await context.ActiveIssues()
-            .Where(x => ((IEnumerable<long>)issueIds).Contains(x.Id))
-            .OrderBy(x => x.LexoRank)
-            .Select(x => x.Id)
-            .ToArrayAsyncEF(ct);
-
-        // Compute every rank before writing anything, the caller may retry after a rebalance.
-        // Going from the last issue to the first keeps each one below the next.
-        var next = lowestRankString is null ? null : LexoRank.Parse(lowestRankString);
-        var newRanks = new string[orderedIssueIds.Length];
-        for (var i = orderedIssueIds.Length - 1; i >= 0; i--)
-        {
-            var rank = LexoRank.Between(null, next);
-            newRanks[i] = rank.ToString();
-            next = rank;
-        }
-
-        for (var i = 0; i < orderedIssueIds.Length; i++)
-        {
-            var issueId = orderedIssueIds[i];
-            var newRank = newRanks[i];
-            await context.ActiveIssues()
-                .Where(x => x.Id == issueId)
-                .ExecuteUpdateAsync(upd => upd.SetProperty(x => x.LexoRank, newRank), ct);
-        }
     }
 
     private async Task ChangesIssuesOrderInternal(
