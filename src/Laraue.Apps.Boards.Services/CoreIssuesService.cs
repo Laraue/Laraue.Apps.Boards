@@ -123,7 +123,9 @@ public class CoreIssuesService(
     IMemberProfileReader memberProfileReader,
     ICoreEpicStateService epicStateService,
     BoardsMetrics metrics,
-    IStorageReferenceOutbox storageReferenceOutbox)
+    IStorageReferenceOutbox storageReferenceOutbox,
+    IIssueAttachmentsCleaner attachmentsCleaner,
+    ITelegramFilesMigrator telegramFilesMigrator)
     : ICoreIssuesService
 {
     /// <summary>
@@ -275,6 +277,7 @@ public class CoreIssuesService(
         {
             items.AddRange(await LinkExistingAttachments(
                 issue.Id,
+                issueData.OrganizationId,
                 request.AttachmentIdsToLink,
                 cancellationToken));
         }
@@ -417,6 +420,7 @@ public class CoreIssuesService(
         {
             items.AddRange(await LinkExistingAttachments(
                 issueId,
+                issueData.OrganizationId,
                 request.AttachmentIdsToLink,
                 cancellationToken));
         }
@@ -459,6 +463,7 @@ public class CoreIssuesService(
     /// </summary>
     private async Task<OrganizationLogItem[]> LinkExistingAttachments(
         long issueId,
+        long organizationId,
         IReadOnlyCollection<Guid> attachmentIds,
         CancellationToken cancellationToken)
     {
@@ -471,6 +476,10 @@ public class CoreIssuesService(
 
         if (idsToLink.Length == 0)
             return [];
+
+        // A file from Telegram is kept in Storage once it's on a card: it counts toward the organization's quota
+        // and is deleted with the card (BRD-413).
+        await telegramFilesMigrator.MoveToStorage(organizationId, idsToLink, cancellationToken);
 
         var attachmentsData = await context.Attachments
             .Where(x => idsToLink.Contains(x.Id))
@@ -513,6 +522,10 @@ public class CoreIssuesService(
             cancellationToken);
 
         var deletedAt = dateTimeProvider.UtcNow;
+
+        await attachmentsCleaner.DeleteForIssues(
+            context.Issues.Where(x => x.Id == id).Select(x => x.Id),
+            cancellationToken);
 
         await context.ActiveIssues()
             .Where(x => x.Id == id)
@@ -561,6 +574,8 @@ public class CoreIssuesService(
                 deletedAt,
                 cancellationToken);
         }
+
+        await attachmentsCleaner.DeleteForIssues(issueIds.AsQueryable(), cancellationToken);
 
         await context.ActiveIssues()
             .Where(x => issueIds.Contains(x.Id))

@@ -130,6 +130,8 @@ public static class WebApplicationBuilderExtensions
                 .AddScoped<ICoreMovementService, CoreMovementService>()
                 .AddScoped<ICoreFilesService, CoreFilesService>()
                 .AddScoped<Storage.IStorageReferenceOutbox, Storage.StorageReferenceOutbox>()
+                .AddScoped<Storage.IIssueAttachmentsCleaner, Storage.IssueAttachmentsCleaner>()
+                .AddScoped<Storage.ITelegramFilesMigrator, Storage.TelegramFilesMigrator>()
                 .AddScoped<IIssueNumbersService, IssueNumbersService>()
                 .AddScoped<IOrganizationConcurrencyControlService, OrganizationConcurrencyControlService>()
                 .AddScoped<ICoreApiKeysService, CoreApiKeysService>()
@@ -269,8 +271,8 @@ public static class WebApplicationBuilderExtensions
         /// <summary>
         /// Registers <see cref="StorageService.StorageServiceClient"/> (Laraue.Apps.Storage, where uploaded files are
         /// kept) and its validated <see cref="Storage.StorageOptions"/>. Separate from <see cref="AddCoreServices"/>
-        /// because only the hosts that upload or serve uploads (WebApiHost, McpHost) talk to it - TelegramHost keeps
-        /// files from Telegram messages in Telegram and isn't required to configure it.
+        /// because RetroHost doesn't use it; WebApiHost, McpHost and TelegramHost (which moves the files of messages saved
+        /// to cards there, BRD-413) talk to it.
         /// </summary>
         public WebApplicationBuilder AddStorageClient()
         {

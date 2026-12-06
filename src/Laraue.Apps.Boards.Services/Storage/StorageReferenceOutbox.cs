@@ -19,6 +19,12 @@ public interface IStorageReferenceOutbox
     Task QueueConfirm(IEnumerable<MediaInfo> uploads, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Queues confirming these Storage references, for uploads made outside a <see cref="MediaInfo"/> flow
+    /// (e.g. files moved from Telegram, see <see cref="ITelegramFilesMigrator"/>).
+    /// </summary>
+    Task QueueConfirm(IReadOnlyCollection<Guid> referenceIds, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Queues deleting the Storage references of these attachments' files - call it before the attachments are
     /// deleted. Attachments whose files aren't in Storage (Telegram) are skipped.
     /// </summary>
@@ -37,15 +43,31 @@ public class StorageReferenceOutbox(DatabaseContext context, IDateTimeProvider d
         return Queue(referenceIds, StorageReferenceOperationKind.Confirm, cancellationToken);
     }
 
+    public Task QueueConfirm(IReadOnlyCollection<Guid> referenceIds, CancellationToken cancellationToken)
+    {
+        return Queue(referenceIds, StorageReferenceOperationKind.Confirm, cancellationToken);
+    }
+
     public async Task QueueDelete(IQueryable<Attachment> attachments, CancellationToken cancellationToken)
     {
-        var referenceIds = await attachments
+        // The original's reference, and the preview's when it has one of its own (a video's thumbnail): an image's
+        // preview made by Storage goes with its original and has none.
+        var originalReferenceIds = await attachments
             .Select(x => x.File!.StorageFile!.ReferenceId)
             .Where(x => x != null)
             .Select(x => x!.Value)
             .ToArrayAsync(cancellationToken);
 
-        await Queue(referenceIds, StorageReferenceOperationKind.Delete, cancellationToken);
+        var previewReferenceIds = await attachments
+            .Select(x => x.PreviewFile!.StorageFile!.ReferenceId)
+            .Where(x => x != null)
+            .Select(x => x!.Value)
+            .ToArrayAsync(cancellationToken);
+
+        await Queue(
+            originalReferenceIds.Concat(previewReferenceIds).Distinct().ToArray(),
+            StorageReferenceOperationKind.Delete,
+            cancellationToken);
     }
 
     private async Task Queue(

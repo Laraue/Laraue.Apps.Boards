@@ -201,7 +201,7 @@ then retry.
   annotations. Nested objects aren't validated automatically - see `AppOptions.Validate`.
 - Register an options class only in hosts that use it. Core-service options go in `AddCoreServices()`
   (`TelegramOptions`, `FileStorageOptions`, `IdentityOptions`, `BillingOptions`); `StorageOptions` only in the hosts
-  that call `AddStorageClient()` (WebApiHost, McpHost); the AI summarizer is opt-in via
+  that call `AddStorageClient()` (WebApiHost, McpHost, TelegramHost); the AI summarizer is opt-in via
   `AddAiContentSummarizer()` (WebApiHost, TelegramHost). `WebAppOptions` (web app URL for `IIssueUrlBuilder`) is
   registered by TelegramHost and McpHost from their `AppOptions` section, so `AppOptions:Url` is configured once.
 - The integration tests' `appsettings.json` must satisfy validation - add every new required setting there.

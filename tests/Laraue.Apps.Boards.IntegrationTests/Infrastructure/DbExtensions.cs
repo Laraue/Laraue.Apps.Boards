@@ -26,6 +26,7 @@ public static class DbExtensions
         dbContext.OrganizationLogs.ExecuteDelete();
         dbContext.SpaceCounters.ExecuteDelete();
         dbContext.TelegramFiles.ExecuteDelete();
+        dbContext.StorageFiles.ExecuteDelete();
         dbContext.Issues.ExecuteDelete();
         dbContext.TelegramMessages.ExecuteDelete();
         dbContext.Attachments.ExecuteDelete();

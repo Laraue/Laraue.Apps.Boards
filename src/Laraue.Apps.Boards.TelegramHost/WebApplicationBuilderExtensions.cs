@@ -37,6 +37,9 @@ public static class WebApplicationBuilderExtensions
         {
             builder
                 .AddCoreServices()
+
+                // Files of messages saved to cards are kept in Storage like any upload (BRD-413).
+                .AddStorageClient()
                 .AddAiContentSummarizer();
 
             builder.AddValidatedOptions<AppOptions>(nameof(AppOptions));
