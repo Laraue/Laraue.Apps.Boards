@@ -40,7 +40,9 @@ public class TelegramBotTipsTests : TelegramIntegrationTest
             ReadMoreUrl(tip));
 
         var db = host.CreateScope().GetDatabaseContext();
-        var row = Assert.Single(await db.UserBotMessages.AsNoTracking().ToListAsyncLinqToDB());
+        // The first save also sent the tour (BRD-408).
+        var row = Assert.Single(
+            await db.UserBotMessages.AsNoTracking().Where(x => x.Kind != BotMessageKind.Tour).ToListAsyncLinqToDB());
         Assert.Equal(BotMessageKind.TipReactions, row.Kind);
         Assert.Equal(BotMessageStatus.Sent, row.Status);
     }

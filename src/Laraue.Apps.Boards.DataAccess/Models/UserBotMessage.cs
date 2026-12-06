@@ -48,6 +48,12 @@ public enum BotMessageKind
     /// A tip (BRD-367): the owner of a busy group that saves every message can save only via /save.
     /// </summary>
     TipSaveOnlyViaSave = 3,
+
+    /// <summary>
+    /// The introduction (BRD-408) sent after the user's first card from their private chat: the card is saved, edits
+    /// update it, and /hints opens the tour of the bot's features.
+    /// </summary>
+    Tour = 4,
 }
 
 public enum BotMessageStatus

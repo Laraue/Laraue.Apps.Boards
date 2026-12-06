@@ -95,6 +95,9 @@
     <data name="DocsChatSettingsPath" xml:space="preserve">
         <value>/ru/documentation/integrations/telegram-chat-settings</value>
     </data>
+    <data name="DocsInlineSearchPath" xml:space="preserve">
+        <value>/ru/documentation/integrations/telegram-inline-search</value>
+    </data>
     <data name="DocsWhichToChooseButton" xml:space="preserve">
         <value>📖 Что выбрать?</value>
     </data>
@@ -304,5 +307,41 @@
     </data>
     <data name="IssuePreviewSourceFooter" xml:space="preserve">
         <value>💬 {0} · {1} · {2:yyyy-MM-dd HH:mm} UTC</value>
+    </data>
+    <data name="TourIntro" xml:space="preserve">
+        <value>🎉 Отлично, первая карточка сохранена! Отредактируйте сообщение, и карточка обновится сама. Отправьте /hints, чтобы узнать, что ещё умеет бот.</value>
+    </data>
+    <data name="TourHint1Title" xml:space="preserve">
+        <value>🔎 Встроенный поиск</value>
+    </data>
+    <data name="TourHint1Text" xml:space="preserve">
+        <value>Введите @msgboard_bot и запрос в любом чате, чтобы найти задачу и отправить ссылку на неё.</value>
+    </data>
+    <data name="TourHint2Title" xml:space="preserve">
+        <value>⚙️ Режимы чата</value>
+    </data>
+    <data name="TourHint2Text" xml:space="preserve">
+        <value>По умолчанию бот сохраняет каждое сообщение из личного чата в бэклог первого пространства. Это можно изменить: бот может не присылать ссылку на карточку или, например, каждый раз спрашивать, куда сохранить сообщение. Отправьте /link, чтобы посмотреть текущие настройки или изменить их.</value>
+    </data>
+    <data name="TourHint3Title" xml:space="preserve">
+        <value>👥 Отдельный чат</value>
+    </data>
+    <data name="TourHint3Text" xml:space="preserve">
+        <value>Создайте отдельную группу — только для себя или для совместной работы, — добавьте в неё бота и привяжите чат. У каждого чата своя настройка: одна группа может быть блокнотом для заметок, другая — командным чатом, где бот помогает команде.</value>
+    </data>
+    <data name="TourTrySearch" xml:space="preserve">
+        <value>🔎 Попробовать</value>
+    </data>
+    <data name="TourProgress" xml:space="preserve">
+        <value>{0} / {1}</value>
+    </data>
+    <data name="TourBack" xml:space="preserve">
+        <value>◀ Назад</value>
+    </data>
+    <data name="TourNext" xml:space="preserve">
+        <value>Дальше ▶</value>
+    </data>
+    <data name="TourDone" xml:space="preserve">
+        <value>Понятно</value>
     </data>
 </root>

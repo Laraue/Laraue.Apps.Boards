@@ -7,6 +7,7 @@ public static class TelegramRoutes
     public const string SaveCommand = $"{Commands.Save}(.*)";
     public const string AiSaveCommand = $"{Commands.AiSave}(.*)";
     public const string InfoCommand = $"{Commands.Info}(.*)";
+    public const string HintsCommand = $"{Commands.Hints}(.*)";
     public const string DeleteCommand = $"{Commands.Delete}(.*)";
     
     public const string DeleteConfirm = $"/delete/confirm/{{{Parameters.IssueId}}}";
@@ -29,6 +30,9 @@ public static class TelegramRoutes
     public const string SaveDestinationPicked =
         $"/save/where/{{{Parameters.MessageId}}}/{{{Parameters.Summarize}}}/{{{Parameters.DestinationType}}}/{{{Parameters.DestinationId}}}";
 
+    public const string Tour = $"/tour/{{{Parameters.Page}}}";
+    public const string TourDone = "/tour-done";
+
     public const string CloseCallbackWindow = "/close-callback";
 
     /// <summary>
@@ -42,6 +46,7 @@ public static class TelegramRoutes
         public const string AiSave = "/aisave";
         public const string Info = "/info";
         public const string Delete = "/delete";
+        public const string Hints = "/hints";
     }
 
     /// <summary>
@@ -51,6 +56,7 @@ public static class TelegramRoutes
     public static class Parameters
     {
         public const string Id = "id";
+        public const string Page = "page";
         public const string MessageId = "messageId";
         public const string Summarize = "summarize";
         public const string IssueId = "issueId";
