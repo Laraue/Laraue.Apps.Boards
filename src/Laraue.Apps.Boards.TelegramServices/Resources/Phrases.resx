@@ -63,18 +63,9 @@
     <data name="Start" xml:space="preserve">
         <value>👋 Hey! I'm Message Board Bot.
 
-I turn your Telegram messages into an organized Kanban board. Send or forward me a message, and I'll add it as a card.
+Send or forward me a message and I'll turn it into a card on your board. Edit the message and the card updates.
 
-How it works:
-1. Send or forward a message
-2. I reply with the new card and a link to it
-3. Edit the message and I'll react with ❤ and update the card (deleting the message won't delete the card)
-
-🧭 New here? Open the app with the button below: the Getting started board walks you through the rest.
-
-Send /help to see what else I can do.
-
-Your boards, with search, sorting and filters: {0} (also available as a Mini-App 👇)</value>
+Send /help to see what else I can do. Your boards are also here: {0} (or open the Mini App 👇)</value>
     </data>
     <data name="OpenMiniApp" xml:space="preserve">
         <value>Open Message Board</value>
