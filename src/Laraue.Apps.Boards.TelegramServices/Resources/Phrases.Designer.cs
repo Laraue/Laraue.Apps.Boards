@@ -771,15 +771,6 @@ namespace Laraue.Apps.Boards.TelegramServices.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Open Message Board.
-        /// </summary>
-        internal static string OpenMiniApp {
-            get {
-                return ResourceManager.GetString("OpenMiniApp", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Send category name.
         /// </summary>
         internal static string SendCategoryName {

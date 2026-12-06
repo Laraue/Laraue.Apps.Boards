@@ -4,7 +4,6 @@ using Moq;
 using Telegram.Bot;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
-using Telegram.Bot.Types.ReplyMarkups;
 
 namespace Laraue.Apps.Boards.IntegrationTests;
 
@@ -13,7 +12,7 @@ public class TelegramCommandsServiceTests
     private const string AppUrl = "https://boards.example.com";
 
     [Fact]
-    public async Task HandleStart_ShouldOpenMiniAppAtLoginPage_WhenBotStarted()
+    public async Task HandleStart_ShouldLinkLandingWithoutButtons_WhenBotStarted()
     {
         var botClientMock = new Mock<ITelegramBotClient>();
 
@@ -40,21 +39,11 @@ public class TelegramCommandsServiceTests
             new ReplyData(Guid.NewGuid(), 555, 1),
             CancellationToken.None);
 
-        // The site's root is the landing page, so the Mini App has to start at the login page.
+        // The landing is linked from the text; the reply carries no buttons.
         botClientMock.Verify(
             x => x.SendRequest(
-                It.Is<SendMessageRequest>(r => HasSingleWebAppButton(r, $"{AppUrl}/login")),
+                It.Is<SendMessageRequest>(r => r.ReplyMarkup == null && r.Text.Contains(AppUrl)),
                 It.IsAny<CancellationToken>()),
             Times.Once);
-    }
-
-    private static bool HasSingleWebAppButton(SendMessageRequest request, string url)
-    {
-        var buttons = (request.ReplyMarkup as InlineKeyboardMarkup)?
-            .InlineKeyboard
-            .SelectMany(row => row)
-            .ToList();
-
-        return buttons is [{ WebApp: { } webApp }] && webApp.Url == url;
     }
 }
