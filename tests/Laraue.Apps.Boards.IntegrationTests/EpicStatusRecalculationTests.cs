@@ -252,6 +252,8 @@ public class EpicStatusRecalculationTests(WebApiTestHost host) : IClassFixture<W
 
     private static async Task MoveIssue(WebApiTestHostScope testScope, Guid userId, long issueId, long statusId)
     {
+        // The scope shares one context with the seeding, in a request the issues are not tracked yet.
+        testScope.Database.ChangeTracker.Clear();
         await using var transaction = await testScope.Database.Database.BeginTransactionAsync();
         await testScope.Services.GetRequiredService<ICoreIssuesService>()
             .UpdateIssuesStatus([issueId], statusId, new Actor(userId), comment: null, CancellationToken.None);

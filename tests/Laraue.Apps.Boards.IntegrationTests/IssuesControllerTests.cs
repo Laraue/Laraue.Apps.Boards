@@ -1307,6 +1307,92 @@ public class IssuesControllerTests(WebApiTestHost host)  : IClassFixture<WebApiT
         Assert.Equal("In Progress", historyChange.Items[2].NewDisplayValue);
     }
 
+    /// <summary>
+    /// The Sprint epic is created first, so its "In Progress" issue gets a lower rank than the backlog ones.
+    /// </summary>
+    private static async Task<(Organization Organization, Guid UserId)> CreateOrganizationWithThreeBacklogIssues(
+        WebApiTestHostScope testScope)
+    {
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(
+            userId,
+            o => o
+                .AddSpace(userId, s => s
+                    .AddEpic(userId, e => e
+                        .WithName("Sprint")
+                        .AddStatus(b => b.WithName("In Progress"))
+                        .AddIssue(userId, 1)))
+                .AddIssueToDefaultStatus(userId)
+                .AddIssueToDefaultStatus(userId)
+                .AddIssueToDefaultStatus(userId));
+
+        return (organization, userId);
+    }
+
+    private static async Task<string> GetRank(WebApiTestHostScope testScope, Issue issue)
+    {
+        var entity = await testScope.Database.Issues.SingleAsyncEF(x => x.Id == issue.Id);
+        return entity.LexoRank;
+    }
+
+    [Fact]
+    public async Task UpdateStatus_ShouldMoveIssueToTopOfColumn_WhenStatusChanged()
+    {
+        using var testScope = host.CreateTestScope();
+        var (organization, userId) = await CreateOrganizationWithThreeBacklogIssues(testScope);
+        var movedIssue = organization.GetIssueData(0, 0, 0, 2);
+        var columnIssue = organization.GetIssueData(1, 1, 1, 0);
+        var sprintStatus = organization.GetStatus(1, 1, 1);
+
+        var request = new UpdateIssuesStatusRequest { IssueKeys = [movedIssue.Key], StatusId = sprintStatus.Id };
+        await _issuesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.UpdateStatus(request));
+
+        var movedRank = await GetRank(testScope, movedIssue.Issue);
+        var columnRank = await GetRank(testScope, columnIssue.Issue);
+        Assert.True(string.CompareOrdinal(movedRank, columnRank) < 0);
+    }
+
+    [Fact]
+    public async Task UpdateStatus_ShouldKeepRelativeOrderOfMovedIssues_WhenSeveralIssuesMoved()
+    {
+        using var testScope = host.CreateTestScope();
+        var (organization, userId) = await CreateOrganizationWithThreeBacklogIssues(testScope);
+        var second = organization.GetIssueData(0, 0, 0, 1);
+        var third = organization.GetIssueData(0, 0, 0, 2);
+        var columnIssue = organization.GetIssueData(1, 1, 1, 0);
+        var sprintStatus = organization.GetStatus(1, 1, 1);
+
+        var request = new UpdateIssuesStatusRequest { IssueKeys = [third.Key, second.Key], StatusId = sprintStatus.Id };
+        await _issuesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.UpdateStatus(request));
+
+        var secondRank = await GetRank(testScope, second.Issue);
+        var thirdRank = await GetRank(testScope, third.Issue);
+        var columnRank = await GetRank(testScope, columnIssue.Issue);
+        Assert.True(string.CompareOrdinal(secondRank, thirdRank) < 0);
+        Assert.True(string.CompareOrdinal(thirdRank, columnRank) < 0);
+    }
+
+    [Fact]
+    public async Task UpdateStatus_ShouldNotChangeRank_WhenIssueIsAlreadyInStatus()
+    {
+        using var testScope = host.CreateTestScope();
+        var (organization, userId) = await CreateOrganizationWithThreeBacklogIssues(testScope);
+        var lastIssue = organization.GetIssueData(0, 0, 0, 2);
+        var backlogStatus = organization.GetStatus(0, 0, 0);
+        var rankBefore = await GetRank(testScope, lastIssue.Issue);
+
+        var request = new UpdateIssuesStatusRequest { IssueKeys = [lastIssue.Key], StatusId = backlogStatus.Id };
+        await _issuesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.UpdateStatus(request));
+
+        Assert.Equal(rankBefore, await GetRank(testScope, lastIssue.Issue));
+    }
+
     [Fact]
     public async Task User_ShouldMoveIssue_WhenIsOwner()
     {

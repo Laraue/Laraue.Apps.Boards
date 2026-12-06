@@ -859,6 +859,29 @@ public class CoreIssuesService(
                 },
                 ct);
 
+        // A moved issue goes to the top of its new column, otherwise it keeps its old place among the
+        // older issues and the user has to scroll to find it (BRD-412).
+        if (issuesToUpdate.Count > 0)
+        {
+            var movedIssueIds = issuesToUpdate.Select(x => x.Id).ToArray();
+            var movedIssueIdsByRank = await context.ActiveIssues()
+                .Where(i => ((IEnumerable<long>)movedIssueIds).Contains(i.Id))
+                .OrderBy(i => i.LexoRank)
+                .Select(i => i.Id)
+                .ToArrayAsyncEF(ct);
+
+            var topIssueId = await context.ActiveIssues()
+                .Where(i => i.StatusId == newStatusId)
+                .Where(i => !((IEnumerable<long>)movedIssueIds).Contains(i.Id))
+                .OrderBy(i => i.LexoRank)
+                .Select(i => (long?)i.Id)
+                .FirstOrDefaultAsyncEF(ct);
+
+            // An empty column has no issue to be placed before.
+            if (topIssueId is not null)
+                await UpdateIssuesOrder(movedIssueIdsByRank, topIssueId.Value, OrderTargetType.Before, ct);
+        }
+
         // A status can belong to another epic, so the epics the issues left change too.
         await epicStateService.RecalculateStatuses(
             issuesToUpdate
