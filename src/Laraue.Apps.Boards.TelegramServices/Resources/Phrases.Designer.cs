@@ -113,15 +113,6 @@ namespace Laraue.Apps.Boards.TelegramServices.Resources {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to 📖 Docs: https://boards.laraue.com/en/documentation.
-        /// </summary>
-        internal static string Help {
-            get {
-                return ResourceManager.GetString("Help", resourceCulture);
-            }
-        }
-        
         
         /// <summary>
         ///   Looks up a localized string similar to ← Back.
@@ -780,15 +771,6 @@ namespace Laraue.Apps.Boards.TelegramServices.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Open Message Board.
-        /// </summary>
-        internal static string OpenMiniApp {
-            get {
-                return ResourceManager.GetString("OpenMiniApp", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Send category name.
         /// </summary>
         internal static string SendCategoryName {
@@ -858,6 +840,132 @@ namespace Laraue.Apps.Boards.TelegramServices.Resources {
         internal static string IssuePreviewSourceFooter {
             get {
                 return ResourceManager.GetString("IssuePreviewSourceFooter", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourHint1Title.
+        /// </summary>
+        internal static string TourHint1Title {
+            get {
+                return ResourceManager.GetString("TourHint1Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourHint1Text.
+        /// </summary>
+        internal static string TourHint1Text {
+            get {
+                return ResourceManager.GetString("TourHint1Text", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourHint2Title.
+        /// </summary>
+        internal static string TourHint2Title {
+            get {
+                return ResourceManager.GetString("TourHint2Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourHint2Text.
+        /// </summary>
+        internal static string TourHint2Text {
+            get {
+                return ResourceManager.GetString("TourHint2Text", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourHint3Title.
+        /// </summary>
+        internal static string TourHint3Title {
+            get {
+                return ResourceManager.GetString("TourHint3Title", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourHint3Text.
+        /// </summary>
+        internal static string TourHint3Text {
+            get {
+                return ResourceManager.GetString("TourHint3Text", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourIntro.
+        /// </summary>
+        internal static string TourIntro {
+            get {
+                return ResourceManager.GetString("TourIntro", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourTrySearch.
+        /// </summary>
+        internal static string TourTrySearch {
+            get {
+                return ResourceManager.GetString("TourTrySearch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Docs: DocsInlineSearchPath.
+        /// </summary>
+        internal static string DocsInlineSearchPath {
+            get {
+                return ResourceManager.GetString("DocsInlineSearchPath", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourProgress.
+        /// </summary>
+        internal static string TourProgress {
+            get {
+                return ResourceManager.GetString("TourProgress", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourOpenBoard.
+        /// </summary>
+        internal static string TourOpenBoard {
+            get {
+                return ResourceManager.GetString("TourOpenBoard", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourBack.
+        /// </summary>
+        internal static string TourBack {
+            get {
+                return ResourceManager.GetString("TourBack", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourNext.
+        /// </summary>
+        internal static string TourNext {
+            get {
+                return ResourceManager.GetString("TourNext", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Tour: TourDone.
+        /// </summary>
+        internal static string TourDone {
+            get {
+                return ResourceManager.GetString("TourDone", resourceCulture);
             }
         }
     }

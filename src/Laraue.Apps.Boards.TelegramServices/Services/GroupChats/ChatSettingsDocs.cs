@@ -20,6 +20,11 @@ public interface IChatSettingsDocs
     /// "📖 Read more" opening the section at <paramref name="anchor"/>, e.g. under a tip.
     /// </summary>
     InlineKeyboardButton ReadMoreButton(string anchor);
+
+    /// <summary>
+    /// "📖 Read more" opening the inline search docs page (BRD-408) - a page of its own, not a settings section.
+    /// </summary>
+    InlineKeyboardButton InlineSearchReadMoreButton();
 }
 
 public class ChatSettingsDocs(IOptions<AppOptions> options) : IChatSettingsDocs
@@ -45,6 +50,13 @@ public class ChatSettingsDocs(IOptions<AppOptions> options) : IChatSettingsDocs
     public InlineKeyboardButton ReadMoreButton(string anchor)
     {
         return InlineKeyboardButton.WithUrl(Phrases.DocsReadMoreButton, Url(anchor));
+    }
+
+    public InlineKeyboardButton InlineSearchReadMoreButton()
+    {
+        return InlineKeyboardButton.WithUrl(
+            Phrases.DocsReadMoreButton,
+            $"{options.Value.Url.TrimEnd('/')}{Phrases.DocsInlineSearchPath}");
     }
 
     private string Url(string anchor)

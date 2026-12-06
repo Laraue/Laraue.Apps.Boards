@@ -39,7 +39,7 @@ public class TelegramReplyModeTests : TelegramIntegrationTest
 
         Assert.Empty(host.Requests().OfType<SetMessageReactionRequest>());
 
-        var reply = host.Requests().Single<SendMessageRequest>();
+        var reply = Replies(host).Single();
         Assert.Equal(1, reply.ReplyParameters?.MessageId);
         Assert.Contains("First note", reply.Text);
 
@@ -59,7 +59,7 @@ public class TelegramReplyModeTests : TelegramIntegrationTest
 
         Assert.Empty(host.Requests().OfType<SetMessageReactionRequest>());
 
-        var replies = host.Requests().OfType<SendMessageRequest>().ToList();
+        var replies = Replies(host);
         Assert.Equal([1, 2], replies.Select(x => x.ReplyParameters?.MessageId));
     }
 
@@ -81,7 +81,7 @@ public class TelegramReplyModeTests : TelegramIntegrationTest
         });
 
         // Only the new card got a reply - an edit is confirmed with a reaction, not another link.
-        Assert.Single(host.Requests().OfType<SendMessageRequest>());
+        Assert.Single(Replies(host));
 
         var reaction = host.Requests().Single<SetMessageReactionRequest>();
         Assert.Equal("❤", Assert.IsType<ReactionTypeEmoji>(Assert.Single(reaction.Reaction!)).Emoji);
@@ -110,7 +110,7 @@ public class TelegramReplyModeTests : TelegramIntegrationTest
 
         await SendText(host, 1, "Old user note");
 
-        Assert.Empty(host.Requests().OfType<SendMessageRequest>());
+        Assert.Empty(Replies(host));
         var reaction = host.Requests().Single<SetMessageReactionRequest>();
         Assert.Equal("👍", Assert.IsType<ReactionTypeEmoji>(Assert.Single(reaction.Reaction!)).Emoji);
     }
@@ -147,7 +147,7 @@ public class TelegramReplyModeTests : TelegramIntegrationTest
 
         // Both saves are confirmed on the saved message itself: 👍 for the new card, ❤ for the repeat that
         // updated it. No link reply.
-        Assert.Empty(host.Requests().OfType<SendMessageRequest>());
+        Assert.Empty(Replies(host));
 
         var reactions = host.Requests().OfType<SetMessageReactionRequest>().ToList();
         Assert.All(reactions, x => Assert.Equal(5, x.MessageId));
@@ -186,5 +186,13 @@ public class TelegramReplyModeTests : TelegramIntegrationTest
                 Chat = DefaultUserChat,
             }
         });
+    }
+
+    /// <summary>
+    /// The messages the bot sent, without the one-time introduction (BRD-408) that follows a new user's first card.
+    /// </summary>
+    private static List<SendMessageRequest> Replies(AppTelegramTestHost host)
+    {
+        return host.Requests().OfType<SendMessageRequest>().Where(x => !x.Text.StartsWith("🎉")).ToList();
     }
 }

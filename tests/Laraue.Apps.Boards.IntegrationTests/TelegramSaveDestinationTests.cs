@@ -124,13 +124,13 @@ public class TelegramSaveDestinationTests : TelegramIntegrationTest
 
         await TapPicker(host, AdminUser, $"/save/where/{telegramMessageId}/false/1/{space.Id}");
         var epics = host.Requests().OfType<EditMessageTextRequest>().Last();
-        Assert.Contains($"Choose an epic in {organization.Name} → {space.Name}:", epics.Text);
+        Assert.Contains($"Choose a board in {organization.Name} → {space.Name}:", epics.Text);
         Assert.Contains(Buttons(epics.ReplyMarkup), x => x == ($"📋 {epic.Name}", $"/save/where/{telegramMessageId}/false/2/{epic.Id}"));
         Assert.Contains(Buttons(epics.ReplyMarkup), x => x == ("← Back", $"/save/where/{telegramMessageId}/false/0/{organization.Id}"));
 
         await TapPicker(host, AdminUser, $"/save/where/{telegramMessageId}/false/2/{epic.Id}");
         var statuses = host.Requests().OfType<EditMessageTextRequest>().Last();
-        Assert.Contains($"Choose a status in {organization.Name} → {space.Name} → {epic.Name}:", statuses.Text);
+        Assert.Contains($"Choose a column in {organization.Name} → {space.Name} → {epic.Name}:", statuses.Text);
         Assert.Contains(Buttons(statuses.ReplyMarkup), x => x == ($"🏷️ {status.Name}", $"/save/where/{telegramMessageId}/false/3/{status.Id}"));
 
         // Nothing is created until the last level is picked.

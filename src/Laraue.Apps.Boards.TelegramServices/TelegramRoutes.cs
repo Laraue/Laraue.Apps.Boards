@@ -29,6 +29,9 @@ public static class TelegramRoutes
     public const string SaveDestinationPicked =
         $"/save/where/{{{Parameters.MessageId}}}/{{{Parameters.Summarize}}}/{{{Parameters.DestinationType}}}/{{{Parameters.DestinationId}}}";
 
+    public const string Tour = $"/tour/{{{Parameters.Page}}}";
+    public const string TourDone = "/tour-done";
+
     public const string CloseCallbackWindow = "/close-callback";
 
     /// <summary>
@@ -51,6 +54,7 @@ public static class TelegramRoutes
     public static class Parameters
     {
         public const string Id = "id";
+        public const string Page = "page";
         public const string MessageId = "messageId";
         public const string Summarize = "summarize";
         public const string IssueId = "issueId";

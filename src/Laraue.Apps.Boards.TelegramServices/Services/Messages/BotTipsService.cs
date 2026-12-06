@@ -23,6 +23,10 @@ public interface IBotTipsService
     /// Called after a card from a Telegram message was created and confirmed. Sends at most one tip; never throws
     /// (except on cancellation), so saving is never affected.
     /// </summary>
+    /// <remarks>
+    /// This is the one "after a card was created" hook, so it also sends the one-time tour (BRD-408) to someone
+    /// saving from their private chat for the first time; no tip goes out on that save.
+    /// </remarks>
     /// <param name="userId">Who saved the card - the tip goes to them.</param>
     /// <param name="externalChatId">The chat the card came from.</param>
     Task AfterCardCreated(Guid userId, long externalChatId, CancellationToken cancellationToken);
@@ -32,6 +36,7 @@ public sealed class BotTipsService(
     DatabaseContext context,
     ITelegramBotClient botClient,
     IChatSettingsDocs docs,
+    IBotTourService tour,
     IDateTimeProvider dateTimeProvider,
     ILogger<BotTipsService> logger)
     : IBotTipsService
@@ -61,6 +66,9 @@ public sealed class BotTipsService(
     {
         try
         {
+            if (await tour.AfterCardCreated(userId, externalChatId, cancellationToken))
+                return;
+
             await SendTipIfUseful(userId, externalChatId, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
