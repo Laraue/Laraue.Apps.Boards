@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Laraue.Apps.Boards.DataAccess.Models;
 
 /// <summary>
@@ -26,4 +28,11 @@ public class StorageFile
     /// original.
     /// </summary>
     public Guid? ReferenceId { get; set; }
+
+    /// <summary>
+    /// For a file moved from Telegram (BRD-413), the Telegram unique id of the file it came from, so a later edit of the
+    /// message that still carries that file isn't taken for a new one. Null for uploads.
+    /// </summary>
+    [MaxLength(64)]
+    public string? TelegramFileUniqueId { get; set; }
 }

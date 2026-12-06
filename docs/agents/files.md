@@ -10,8 +10,8 @@ project), never the declared mime type; md/txt/json have no signature, so the ex
 UTF-8 with no NUL bytes, and a .doc needs both the OLE signature and the extension. Images (JPEG, PNG, WebP, GIF) are
 limited to 3 MB, documents (PDF, DOCX, DOC, Markdown, TXT, JSON) to 10 MB (Storage itself takes up to 20 MB). SVG,
 HEIC/AVIF and anything else are rejected. Uploads go to Laraue.Apps.Storage, which makes the previews (see "Uploaded
-files"); documents have none: `AttachmentType.Document`. Telegram documents (BRD-319) aren't re-uploaded: `TelegramSaveMessageService`
-downloads the file to `Detect` it, then keeps it by its own file id. It downloads only when nothing cheaper decides: a
+files"); documents have none: `AttachmentType.Document`. Telegram documents (BRD-319): `TelegramSaveMessageService`
+downloads the file to `Detect` it, then records it by its own Telegram file id until it gets onto a card (BRD-413, see "Uploaded files"). It downloads only when nothing cheaper decides: a
 file unique id already stored or skipped keeps its verdict, and `FileSize` or a name and declared type that are both
 unsupported (`AttachmentFileTypes.MayBeSupported`) skip it unread. A skipped one (type or size) is recorded on
 `TelegramMessage.SkippedFile{Name,Reason,UniqueId}` so `/save` can report it later, and in `EachMessage` mode is reported only
@@ -30,8 +30,8 @@ when it was the message's only content (no card is made).
   uploads; a team organization: its own plan) - 100 MB on Free, 1 GB on paid tariffs plus a storage add-on; the
   usage is Storage's `GetUsage`. A refused upload throws `StorageQuotaExceededException`: a 402 whose message gives
   used, quota and the file's size and says how to get more, shown as is like the other plan limits' 402s (the web
-  app shows a 402's message); MCP callers get it as a tool error. Files from
-  Telegram and uploads served from Telegram (before BRD-339) don't count. A paid plan that ends keeps the files;
+  app shows a 402's message); MCP callers get it as a tool error. Files still
+  kept in Telegram (uploads before BRD-339, and files of Telegram messages not yet saved to a card) don't count. A paid plan that ends keeps the files;
   uploads are refused until usage is below the Free quota. `GET /api/billing/summary` returns `storage` (used,
   quota, add-on). `POST /api/billing/checkout` takes `storageAddonId` and sends Billing the organization's usage
   with every tariff checkout: when the tariff and add-on would give less, the answer is a 200 with
@@ -54,6 +54,21 @@ when it was the message's only content (no card is made).
   files from Telegram messages - is served from Telegram as before (BRD-342): from the local preview cache, else proxied
   from Telegram's download URL with Range forwarded, with `nosniff`, a sandbox CSP and anything but images/videos as
   `Content-Disposition: attachment` with the sanitized upload name.
+- **Telegram files move to Storage (BRD-413)**: a message's photo/video/document is recorded as `File` + `TelegramFile`
+  (its file id) when the message arrives, so nothing is uploaded for messages nobody saves. When the attachment is linked
+  to a card (`CoreIssuesService.LinkExistingAttachments`, so every `/save` path), `ITelegramFilesMigrator.MoveToStorage`
+  downloads it from Telegram, uploads it with `IStorageFilesService.Upload` for the card's organization (quota applies:
+  `StorageQuotaExceededException` refuses the save, `SaveRefusal` shows its message), queues the confirm in the same
+  transaction and points the attachment to the new files. A video's thumbnail is uploaded as a file of its own (Storage
+  only previews images), its reference deleted with the attachment's. A file Telegram no longer gives stays in Telegram.
+  TelegramHost therefore calls `AddStorageClient()` and needs `StorageOptions`.
+  `TelegramFilesBackfill` (WebApiHost, one instance) moves the attachments of live issues and comments saved before
+  BRD-413 the same way, and first deletes the attachments of issues already deleted. The Telegram-serving path above
+  remains for what hasn't moved; remove it, and `TelegramFile`, once the backfill has finished.
+- **Deleting issues deletes their files (BRD-413)**: issues are soft-deleted, so `IIssueAttachmentsCleaner.DeleteForIssues`
+  queues the Storage deletes and deletes the attachments of the issues and of their comments, in the delete's
+  transaction: a single issue delete, `ICoreIssuesService.DeleteInStatuses` (columns, epics, spaces) and an organization
+  delete. A deleted issue can't get its files back, and its quota is freed. Any new way to delete issues must call it.
 - A removed attachment's file stops being served (404) once Storage deletes it, including its preview in the history
   timeline.
 

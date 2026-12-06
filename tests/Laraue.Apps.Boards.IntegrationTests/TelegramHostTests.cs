@@ -2971,18 +2971,15 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Null(issue.Content);
         Assert.StartsWith("image-", issue.Title);
         
-        var telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
-        Assert.Equal(2, telegramFiles.Length);
-        
-        var previewFile = telegramFiles[0];
-        var originalFile = telegramFiles[1];
-        Assert.Equal("filePreviewUniqueId1", previewFile.ExternalFileUniqueId);
-        Assert.Equal("fileUniqueId1", originalFile.ExternalFileUniqueId);
-        
+        // The message's files are moved to Storage once it is on a card (BRD-413).
+        Assert.Empty(await db.TelegramFiles.AsNoTracking().ToListAsyncLinqToDB());
+
         var attachment = Assert.Single(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal(AttachmentType.Image, attachment.Type);
-        Assert.Equal(previewFile.FileId, attachment.PreviewFileId);
-        Assert.Equal(originalFile.FileId, attachment.FileId);
+        var storageFile = await db.StorageFiles.AsNoTracking().SingleAsync(x => x.FileId == attachment.FileId);
+        Assert.Equal("fileUniqueId1", storageFile.TelegramFileUniqueId);
+        Assert.NotNull(storageFile.ReferenceId);
+        Assert.NotNull(attachment.PreviewFileId);
         
         // Make the image update. Add text and change file.
         await host.SendUpdateAsync(new Update
@@ -3013,22 +3010,24 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Null(issue.Content);
         Assert.Equal("Caption", issue.Title);
         
-        telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
-        Assert.Equal(4, telegramFiles.Length);
-        
-        previewFile = telegramFiles[2];
-        originalFile = telegramFiles[3];
+        // The message got another file: the one in Storage is replaced, the new one waits for the backfill.
+        var telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
+        Assert.Equal(2, telegramFiles.Length);
+
+        var previewFile = telegramFiles[0];
+        var originalFile = telegramFiles[1];
         Assert.Equal("filePreviewUniqueId2", previewFile.ExternalFileUniqueId);
         Assert.Equal("fileUniqueId2", originalFile.ExternalFileUniqueId);
-        
+
         attachment = Assert.Single(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal(AttachmentType.Image, attachment.Type);
         Assert.Equal(previewFile.FileId, attachment.PreviewFileId);
         Assert.Equal(originalFile.FileId, attachment.FileId);
+        Assert.NotEmpty(await db.StorageReferenceOperations.AsNoTracking().Where(x => x.Kind == StorageReferenceOperationKind.Delete).ToListAsyncLinqToDB());
     }
     
     [Fact]
-    public async Task HandleImageMessage_ShouldUseSizeOf320PxAsPreview_WhenTelegramSendsIt()
+    public async Task HandleImageMessage_ShouldMoveLargestSizeToStorage_WhenTelegramSendsManySizes()
     {
         using var host = GetTelegramTestHost();
 
@@ -3053,14 +3052,14 @@ public class TelegramHostTests : TelegramIntegrationTest
         var db = scope.GetDatabaseContext();
 
         var attachment = Assert.Single(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
-        var previewFile = await db.TelegramFiles.AsNoTracking().SingleAsyncLinqToDB(x => x.FileId == attachment.PreviewFileId);
-        var originalFile = await db.TelegramFiles.AsNoTracking().SingleAsyncLinqToDB(x => x.FileId == attachment.FileId);
-        Assert.Equal("fileUniqueId320", previewFile.ExternalFileUniqueId);
-        Assert.Equal("fileUniqueId1280", originalFile.ExternalFileUniqueId);
+        // Storage makes the preview of the original, the largest size.
+        Assert.NotNull(attachment.PreviewFileId);
+        var originalFile = await db.StorageFiles.AsNoTracking().SingleAsync(x => x.FileId == attachment.FileId);
+        Assert.Equal("fileUniqueId1280", originalFile.TelegramFileUniqueId);
     }
 
     [Fact]
-    public async Task HandleImageMessage_ShouldUseOriginalAsPreview_WhenTelegramSendsOneSize()
+    public async Task HandleImageMessage_ShouldMoveToStorage_WhenTelegramSendsOneSize()
     {
         using var host = GetTelegramTestHost();
 
@@ -3079,7 +3078,8 @@ public class TelegramHostTests : TelegramIntegrationTest
         var db = scope.GetDatabaseContext();
 
         var attachment = Assert.Single(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
-        Assert.Equal(attachment.FileId, attachment.PreviewFileId);
+        Assert.NotNull(attachment.PreviewFileId);
+        Assert.True(await db.StorageFiles.AsNoTracking().AnyAsync(x => x.FileId == attachment.FileId));
     }
 
     [Fact]
@@ -3113,18 +3113,15 @@ public class TelegramHostTests : TelegramIntegrationTest
         var issue = Assert.Single(await db.UserIssues().AsNoTracking().ToListAsyncLinqToDB());
         Assert.Null(issue.Content);
         
-        var telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
-        Assert.Equal(2, telegramFiles.Length);
-        
-        var previewFile = telegramFiles[0];
-        var originalFile = telegramFiles[1];
-        Assert.Equal("filePreviewUniqueId1", previewFile.ExternalFileUniqueId);
-        Assert.Equal("fileUniqueId1", originalFile.ExternalFileUniqueId);
-        
+        // The message's files are moved to Storage once it is on a card (BRD-413).
+        Assert.Empty(await db.TelegramFiles.AsNoTracking().ToListAsyncLinqToDB());
+
         var attachment = Assert.Single(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal(AttachmentType.Video, attachment.Type);
-        Assert.Equal(previewFile.FileId, attachment.PreviewFileId);
-        Assert.Equal(originalFile.FileId, attachment.FileId);
+        var storageFile = await db.StorageFiles.AsNoTracking().SingleAsync(x => x.FileId == attachment.FileId);
+        Assert.Equal("fileUniqueId1", storageFile.TelegramFileUniqueId);
+        Assert.NotNull(storageFile.ReferenceId);
+        Assert.NotNull(attachment.PreviewFileId);
         
         // Make the video update. Add text and change file.
         await host.SendUpdateAsync(new Update
@@ -3147,18 +3144,20 @@ public class TelegramHostTests : TelegramIntegrationTest
             }
         });
         
-        telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
-        Assert.Equal(4, telegramFiles.Length);
-        
-        previewFile = telegramFiles[2];
-        originalFile = telegramFiles[3];
+        // The message got another file: the one in Storage is replaced, the new one waits for the backfill.
+        var telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
+        Assert.Equal(2, telegramFiles.Length);
+
+        var previewFile = telegramFiles[0];
+        var originalFile = telegramFiles[1];
         Assert.Equal("filePreviewUniqueId2", previewFile.ExternalFileUniqueId);
         Assert.Equal("fileUniqueId2", originalFile.ExternalFileUniqueId);
-        
+
         attachment = Assert.Single(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
         Assert.Equal(AttachmentType.Video, attachment.Type);
         Assert.Equal(previewFile.FileId, attachment.PreviewFileId);
         Assert.Equal(originalFile.FileId, attachment.FileId);
+        Assert.NotEmpty(await db.StorageReferenceOperations.AsNoTracking().Where(x => x.Kind == StorageReferenceOperationKind.Delete).ToListAsyncLinqToDB());
     }
     
     [Fact]
@@ -3221,37 +3220,27 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Equal("Caption1", issue.Title);
         Assert.Null(issue.Content);
         
-        var telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
-        Assert.Equal(4, telegramFiles.Length);
-        
-        var previewVideoFile = telegramFiles[0];
-        var originalVideoFile = telegramFiles[1];
-        var previewImageFile = telegramFiles[2];
-        var originalImageFile = telegramFiles[3];
-        
-        Assert.Equal("filePreviewUniqueId1", previewVideoFile.ExternalFileUniqueId);
-        Assert.Equal("fileUniqueId1", originalVideoFile.ExternalFileUniqueId);
-        Assert.Equal("filePreviewUniqueId2", previewImageFile.ExternalFileUniqueId);
-        Assert.Equal("fileUniqueId2", originalImageFile.ExternalFileUniqueId);
-        
+        // Every file of the group is moved to Storage once it is on the card (BRD-413).
+        Assert.Empty(await db.TelegramFiles.AsNoTracking().ToListAsyncLinqToDB());
+
         var attachments = await db.Attachments
             .Include(x => x.IssueAttachment)
             .OrderBy(x => x.Id)
             .AsNoTracking()
             .ToListAsyncLinqToDB();
-        
+
         Assert.Equal(2, attachments.Count);
         var videoAttachment = attachments[0];
         var photoAttachment = attachments[1];
-        
+
         Assert.Equal(AttachmentType.Video, videoAttachment.Type);
-        Assert.Equal(previewVideoFile.FileId, videoAttachment.PreviewFileId);
-        Assert.Equal(originalVideoFile.FileId, videoAttachment.FileId);
-        
+        Assert.Equal("fileUniqueId1", (await db.StorageFiles.AsNoTracking().SingleAsync(x => x.FileId == videoAttachment.FileId)).TelegramFileUniqueId);
+        Assert.NotNull(videoAttachment.PreviewFileId);
+
         Assert.Equal(AttachmentType.Image, photoAttachment.Type);
-        Assert.Equal(previewImageFile.FileId, photoAttachment.PreviewFileId);
-        Assert.Equal(originalImageFile.FileId, photoAttachment.FileId);
-        
+        Assert.Equal("fileUniqueId2", (await db.StorageFiles.AsNoTracking().SingleAsync(x => x.FileId == photoAttachment.FileId)).TelegramFileUniqueId);
+        Assert.NotNull(photoAttachment.PreviewFileId);
+
         Assert.Equal(issue.Id, photoAttachment.IssueAttachment!.IssueId);
         Assert.Equal(issue.Id, videoAttachment.IssueAttachment!.IssueId);
         
@@ -3287,20 +3276,17 @@ public class TelegramHostTests : TelegramIntegrationTest
         photoAttachment = attachments[0];
         var photoAttachment2 = attachments[1];
         
-        telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
-        Assert.Equal(6, telegramFiles.Length);
-        
-        var previewPhoto2File = telegramFiles[4];
-        var originalPhoto2File = telegramFiles[5];
-        
+        // The replaced photo's Storage file is deleted; its replacement waits in Telegram for the backfill.
+        var telegramFiles = await db.TelegramFiles.AsNoTracking().OrderBy(x => x.Id).ToArrayAsyncLinqToDB();
+        Assert.Equal(2, telegramFiles.Length);
+
         Assert.Equal(AttachmentType.Video, photoAttachment2.Type);
-        Assert.Equal(previewPhoto2File.FileId, photoAttachment2.PreviewFileId);
-        Assert.Equal(originalPhoto2File.FileId, photoAttachment2.FileId);
-        
+        Assert.Equal(telegramFiles[0].FileId, photoAttachment2.PreviewFileId);
+        Assert.Equal(telegramFiles[1].FileId, photoAttachment2.FileId);
+
         Assert.Equal(AttachmentType.Video, photoAttachment.Type);
-        Assert.Equal(previewVideoFile.FileId, photoAttachment.PreviewFileId);
-        Assert.Equal(originalVideoFile.FileId, photoAttachment.FileId);
-        
+        Assert.True(await db.StorageFiles.AsNoTracking().AnyAsync(x => x.FileId == photoAttachment.FileId));
+
         Assert.Equal(issue.Id, photoAttachment.IssueAttachment!.IssueId);
         Assert.Equal(issue.Id, videoAttachment.IssueAttachment!.IssueId);
     }
@@ -3361,10 +3347,10 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Equal(AttachmentType.Document, attachment.Type);
         Assert.Null(attachment.PreviewFileId);
 
-        // Kept in Telegram by the file id it was sent with - nothing uploaded again.
-        var telegramFile = Assert.Single(await db.TelegramFiles.AsNoTracking().ToListAsyncLinqToDB());
-        Assert.Equal("docId1", telegramFile.ExternalFileId);
-        Assert.Equal(attachment.FileId, telegramFile.FileId);
+        // Moved to Storage once the message is on a card (BRD-413): nothing is kept in Telegram.
+        Assert.Empty(await db.TelegramFiles.AsNoTracking().ToListAsyncLinqToDB());
+        var storageFile = await db.StorageFiles.AsNoTracking().SingleAsync(x => x.FileId == attachment.FileId);
+        Assert.NotNull(storageFile.TelegramFileUniqueId);
         Assert.Empty(host.Requests().OfType<SendDocumentRequest>());
 
         var file = await db.Files.AsNoTracking().SingleAsync(x => x.Id == attachment.FileId);
@@ -3548,7 +3534,9 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Equal("Spec v2", issue.Title);
         Assert.Null(issue.Content);
         Assert.Single(await db.Attachments.AsNoTracking().ToListAsyncLinqToDB());
-        Assert.Equal(["docId1"], host.DownloadedFileIds);
+
+        // Downloaded to check its type and to move it to Storage when the card was made, not again for the edit.
+        Assert.Equal(["docId1", "docId1"], host.DownloadedFileIds);
     }
 
     [Fact]

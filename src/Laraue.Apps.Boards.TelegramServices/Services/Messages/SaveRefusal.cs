@@ -1,6 +1,7 @@
 using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.Services.Ai;
 using Laraue.Apps.Boards.Services.Billing;
+using Laraue.Apps.Boards.Services.Storage;
 using Laraue.Apps.Boards.TelegramServices.Resources;
 
 namespace Laraue.Apps.Boards.TelegramServices.Services.Messages;
@@ -18,6 +19,9 @@ public static class SaveRefusal
         LinkTargetDeletedException => Phrases.LinkTargetDeleted,
         IssueCreationForbiddenException => Phrases.IssueCreationForbidden,
         IssueLimitExceededException => Phrases.IssueLimitExceeded,
+
+        // A file from Telegram didn't fit the organization's storage when the message was saved to a card.
+        StorageQuotaExceededException quotaExceeded => quotaExceeded.Message,
 
         // E.g. an edited message whose card is with the agent: the card keeps the text that was handed off.
         AiContentSummarizationException => Phrases.AiSummarizationUnavailable,

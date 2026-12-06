@@ -5,6 +5,7 @@ using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.Services.Ai;
 using Laraue.Apps.Boards.Services.Billing;
+using Laraue.Apps.Boards.Services.Storage;
 using Laraue.Apps.Boards.TelegramServices.Services.GroupChats;
 using Laraue.Core.DateTime.Services.Abstractions;
 using LinqToDB.EntityFrameworkCore;
@@ -75,7 +76,8 @@ public class TelegramSaveMessageService(
     IBillingTokenClient billingTokenClient,
     ITokenEstimate tokenEstimate,
     IUsageLimitService usageLimitService,
-    ILinkDestinationReader destinationReader)
+    ILinkDestinationReader destinationReader,
+    IStorageReferenceOutbox storageReferenceOutbox)
     : ITelegramSaveMessageService
 {
     // The web app crops previews into 64 px tiles (`object-fit: cover`), so a 90 px size is blurry on a 2-3x screen.
@@ -666,7 +668,6 @@ public class TelegramSaveMessageService(
         Guid? previewFileId = null;
         if (request.Thumbnail is not null)
         {
-            await coreFilesService.DownloadToLocalStorage(request.Thumbnail.FileId, request.Thumbnail.MimeType, cancellationToken);
             previewFileId = await CreateTelegramFileIfNotExists(request.Thumbnail, cancellationToken);
         }
         
@@ -743,6 +744,12 @@ public class TelegramSaveMessageService(
     {
         var storedMimeType = await context.TelegramFiles
             .Where(x => x.ExternalFileUniqueId == document.FileUniqueId)
+            .Select(x => x.File!.MimeType)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // The same file already moved to Storage (BRD-413) keeps its verdict too.
+        storedMimeType ??= await context.StorageFiles
+            .Where(x => x.TelegramFileUniqueId == document.FileUniqueId)
             .Select(x => x.File!.MimeType)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -828,7 +835,6 @@ public class TelegramSaveMessageService(
         var thumbnailPhoto = GetPreviewPhoto(request.Photos);
         var originalPhoto = request.Photos.Last();
         
-        await coreFilesService.DownloadToLocalStorage(thumbnailPhoto.FileId, thumbnailPhoto.MimeType, cancellationToken);
         var thumbnailPhotoFileId = await CreateTelegramFileIfNotExists(thumbnailPhoto, cancellationToken);
         var originalPhotoFileId = await CreateTelegramFileIfNotExists(originalPhoto, cancellationToken);
 
@@ -1331,13 +1337,36 @@ public class TelegramSaveMessageService(
             .Where(x => x.Id == telegramMessageId)
             .Select(x => new
             {
-                AttachmentId = x.Attachment != null ? x.Attachment.Id : (Guid?)null
+                AttachmentId = x.Attachment != null ? x.Attachment.Id : (Guid?)null,
+                MovedFromTelegramFileUniqueId = x.Attachment != null && x.Attachment.File!.StorageFile != null
+                    ? x.Attachment.File.StorageFile.TelegramFileUniqueId
+                    : null,
+                IsInStorage = x.Attachment != null && x.Attachment.File!.StorageFile != null,
             })
             .FirstAsyncEF(cancellationToken);
 
         // Media info is updated in the message
         if (attachmentData.AttachmentId is not null)
         {
+            // The attachment's file was already moved to Storage and the message still has that file (e.g. only its
+            // caption was edited): nothing to update, the Storage file is kept.
+            if (attachmentData.MovedFromTelegramFileUniqueId is { } movedFrom
+                && await context.TelegramFiles.AnyAsync(
+                    x => x.FileId == mediaInfo.OriginalFileId && x.ExternalFileUniqueId == movedFrom,
+                    cancellationToken))
+            {
+                return new AttachmentUpsertResult(attachmentData.AttachmentId, null);
+            }
+
+            // The message got another file: the one in Storage is replaced, so its reference is deleted. The new file
+            // is moved to Storage by the backfill.
+            if (attachmentData.IsInStorage)
+            {
+                await storageReferenceOutbox.QueueDelete(
+                    context.Attachments.Where(x => x.Id == attachmentData.AttachmentId),
+                    cancellationToken);
+            }
+
             await context.Attachments
                 .Where(x => x.Id == attachmentData.AttachmentId)
                 .ExecuteUpdateAsync(upd => upd

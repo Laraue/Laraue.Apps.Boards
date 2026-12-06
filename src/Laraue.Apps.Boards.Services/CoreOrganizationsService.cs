@@ -5,6 +5,7 @@ using Laraue.Apps.Boards.Services.Metrics;
 using Laraue.Apps.Boards.Services.Identity;
 using Laraue.Apps.Boards.Services.Members;
 using Laraue.Apps.Boards.Services.Resources;
+using Laraue.Apps.Boards.Services.Storage;
 using Laraue.Apps.Identity.Internal.Contracts;
 using Laraue.Core.DataAccess.EFCore.Extensions;
 using Laraue.Core.DateTime.Services.Abstractions;
@@ -143,7 +144,8 @@ public class CoreOrganizationsService(
     DatabaseContext context,
     IDateTimeProvider dateTimeProvider,
     UserIdentityService.UserIdentityServiceClient identityClient,
-    BoardsMetrics metrics)
+    BoardsMetrics metrics,
+    IIssueAttachmentsCleaner attachmentsCleaner)
     : ICoreOrganizationsService
 {
     public async Task<CreateOrganizationResponse> Create(
@@ -227,6 +229,12 @@ public class CoreOrganizationsService(
         var statusIds = context.Statuses
             .Where(x => epicIds.Contains(x.EpicId))
             .Select(x => (long?)x.Id);
+
+        await attachmentsCleaner.DeleteForIssues(
+            context.Issues
+                .Where(x => statusIds.Contains(x.StatusId))
+                .Select(x => x.Id),
+            cancellationToken);
 
         await context.Issues
             .Where(x => statusIds.Contains(x.StatusId))

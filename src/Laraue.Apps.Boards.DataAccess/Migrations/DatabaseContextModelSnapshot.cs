@@ -1848,6 +1848,11 @@ namespace Laraue.Apps.StructuredMessages.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("reference_id");
 
+                    b.Property<string>("TelegramFileUniqueId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("telegram_file_unique_id");
+
                     b.HasKey("Id")
                         .HasName("pk_storage_files");
 

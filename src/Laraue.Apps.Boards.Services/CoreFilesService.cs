@@ -11,11 +11,6 @@ namespace Laraue.Apps.Boards.Services;
 public interface ICoreFilesService
 {
     /// <summary>
-    /// Download file from telegram to local storage.
-    /// </summary>
-    Task DownloadToLocalStorage(string fileId, string? mimeType, CancellationToken cancellationToken);
-
-    /// <summary>
     /// Downloads a file from Telegram into memory, e.g. to check its type before keeping it. Returns null when
     /// it's larger than <paramref name="maxSizeBytes"/> - checked against the size Telegram reports before
     /// downloading and while reading.
@@ -54,29 +49,6 @@ public class CoreFilesService(
     DatabaseContext context)
     : ICoreFilesService
 {
-
-    public async Task DownloadToLocalStorage(string fileId, string? mimeType, CancellationToken cancellationToken)
-    {
-        var botFile = await botClient.GetFile(fileId, cancellationToken);
-
-        var stream = new MemoryStream();
-        await botClient.DownloadFile(
-            botFile,
-            stream,
-            cancellationToken);
-        
-        var extension = ExtensionUtility.GetExtension(mimeType);
-        var filePath = ShardedPathStrategy.GetPath(
-            botFile.FileUniqueId,
-            extension);
-        
-        stream.Position = 0;
-        await fileStorage.WriteFile(
-            filePath,
-            stream,
-            null,
-            cancellationToken);
-    }
 
     public async Task<byte[]?> DownloadFromTelegram(string fileId, int maxSizeBytes, CancellationToken cancellationToken)
     {

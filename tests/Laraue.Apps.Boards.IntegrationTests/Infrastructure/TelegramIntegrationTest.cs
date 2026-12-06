@@ -2,6 +2,8 @@
 using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.Services.Ai;
 using Laraue.Apps.Boards.Services.Billing;
+using Laraue.Apps.Boards.Services.Storage;
+using Laraue.Apps.Storage.Internal.Contracts;
 using Laraue.Apps.Boards.TelegramHost;
 using Laraue.Apps.Boards.TelegramServices.Services.GroupChats;
 using Laraue.Apps.Identity.Internal.Contracts;
@@ -100,6 +102,12 @@ public abstract class TelegramIntegrationTest
             .ConfigurePrimaryHttpMessageHandler(() => new FakeTelegramFileContentHttpMessageHandler(
                 fileContents,
                 downloadedFileIds));
+
+        // Files of messages saved to cards are moved to Storage (BRD-413).
+        var storageClient = new FakeStorageServiceClient();
+        builder.Services.AddSingleton<StorageService.StorageServiceClient>(storageClient);
+        builder.Services.AddHttpClient(StorageFilesService.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new FakeStorageHttpHandler(storageClient));
 
         return new AppTelegramTestHost(builder.Services, fileContents, downloadedFileIds);
     }
