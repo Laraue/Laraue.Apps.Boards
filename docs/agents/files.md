@@ -62,9 +62,9 @@ when it was the message's only content (no card is made).
   transaction and points the attachment to the new files. A video's thumbnail is uploaded as a file of its own (Storage
   only previews images), its reference deleted with the attachment's. A file Telegram no longer gives stays in Telegram.
   TelegramHost therefore calls `AddStorageClient()` and needs `StorageOptions`.
-  `TelegramFilesBackfill` (WebApiHost, one instance) moves the attachments of live issues and comments saved before
-  BRD-413 the same way, and first deletes the attachments of issues already deleted. The Telegram-serving path above
-  remains for what hasn't moved; remove it, and `TelegramFile`, once the backfill has finished.
+  Attachments saved before BRD-413 were moved the same way by a one-off backfill, since removed. The Telegram-serving
+  path above stays for attachments that are still Telegram files: messages nobody has saved yet, and any file the
+  backfill couldn't move (Telegram no longer gave it).
 - **Deleting issues deletes their files (BRD-413)**: issues are soft-deleted, so `IIssueAttachmentsCleaner.DeleteForIssues`
   queues the Storage deletes and deletes the attachments of the issues and of their comments, in the delete's
   transaction: a single issue delete, `ICoreIssuesService.DeleteInStatuses` (columns, epics, spaces) and an organization
