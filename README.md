@@ -73,3 +73,10 @@ Application permissions are divided into two parts:
     1. Organization level. Make set for all entities in one time.
     2. Flexible setup for each space separately. Can be combined with organization level.
 2. Administrative permissions. They allow to set up access for administrative actions like renaming organization.
+
+## License
+
+The code is source available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): you can read,
+run and change it for noncommercial purposes. Commercial use needs a separate license, write to info@laraue.com.
+
+This covers the code. Using the hosted service at https://boards.laraue.com follows its own plans and terms.
