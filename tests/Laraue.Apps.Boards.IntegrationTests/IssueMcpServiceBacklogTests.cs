@@ -135,6 +135,29 @@ public class IssueMcpServiceBacklogTests(WebApiTestHost host) : IClassFixture<We
     }
 
     [Fact]
+    public async Task MoveToBacklog_ShouldReturnNewKey_WhenIssueMovesToAnotherSpace()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddSpace(ownerId, s => s
+                .AddEpic(ownerId, e => e
+                    .AddIssue(ownerId, 0)))
+            .AddSpace(ownerId, "OTH"));
+        var targetSpaceKey = organization.GetSpace(2).Key;
+
+        var reference = await IssueMcpServiceTests.CreateIssueMcpService(testScope).MoveToBacklog(
+            IssueMcpServiceTests.AuthDataFor(organization.Id, ownerId),
+            organization.GetIssueData(1, 1, 0, 0).Key,
+            targetSpaceKey,
+            null,
+            CancellationToken.None);
+
+        Assert.StartsWith($"{targetSpaceKey}-", reference.IssueKey);
+        Assert.EndsWith($"/issues/{reference.IssueKey}", reference.Url);
+    }
+
+    [Fact]
     public async Task ListIssues_ShouldNotMatchBacklogStatus_WhenFilteredByItsId()
     {
         using var testScope = host.CreateTestScope();

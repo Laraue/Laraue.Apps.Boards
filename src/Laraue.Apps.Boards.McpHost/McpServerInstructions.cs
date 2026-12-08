@@ -27,7 +27,8 @@ public static class McpServerInstructions
           or when already told to, and don't offer without canEdit.
         - Tools take ids, not names - get them from the list_* tools.
         - Before changing something, check canCreateIssue, canEdit, canDelete or canManage.
-        - edit_issue replaces the whole content and title - read the issue first to keep what should stay.
+        - edit_issue replaces the title and the whole description (its content argument) - read the issue first to keep
+          what should stay.
         - A failed call says why ('NotFound: ...', 'Forbidden: ...', 'BadRequest: ...') - fix the request instead
           of retrying it unchanged.
         """;

@@ -39,6 +39,9 @@ Lets a program (e.g. Claude via a remote MCP connector) act as an organization m
   version/auth header: embedded as `ServerManifest` and served by `GET /mcp/server-card` (URL from
   `ServerCard:PublicMcpUrl`). Bump the version there - major for breaking tool changes (2.0.0 renames, 3.0.0 comment
   split).
+- **Tool results** (`Tools/ToolResults.cs`) are named objects, never a bare value, a top-level array or nothing
+  (BRD-360), and none has a top-level `content` field: ChatGPT showed `get_issue` as `{}` while it had one (BRD-362).
+  `McpToolResultTests` guards this. Moving an issue to another space changes its key, so the move tools return the new one.
 - The server has no resources. `resources/list` and `resources/templates/list` still answer with empty lists (so it
   declares the `resources` capability), because clients such as Codex call them regardless and the SDK logs each refused
   call as a failed request (BRD-406).
