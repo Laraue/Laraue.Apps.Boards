@@ -471,7 +471,7 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
             .GetIssue(AuthDataFor(organization.Id, ownerId), issueData.Key, CancellationToken.None);
 
         Assert.Equal(issueData.Key, detail.Key);
-        Assert.Equal("Fix the thing", detail.Content);
+        Assert.Equal("Fix the thing", detail.Description);
         // The issue is in the backlog, whose status isn't shown (BRD-395).
         Assert.Null(detail.Status);
         Assert.Equal((int)expectedStatus.Category, detail.StatusCategoryId);
@@ -869,7 +869,7 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
 
         var issue = await mcpService.GetIssue(authData, issueKey, CancellationToken.None);
         Assert.Equal("Custom", issue.Title);
-        Assert.Equal("# First line\nbody", issue.Content);
+        Assert.Equal("# First line\nbody", issue.Description);
     }
 
     [Fact]
@@ -887,7 +887,7 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
 
         var issue = await mcpService.GetIssue(authData, issueKey, CancellationToken.None);
         Assert.Equal("Custom", issue.Title);
-        Assert.Equal("Second", issue.Content);
+        Assert.Equal("Second", issue.Description);
     }
 
     [Theory]
