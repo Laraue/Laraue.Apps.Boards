@@ -125,7 +125,9 @@ public class OAuthService(
             return ClientRedirect(request.RedirectUri, request.State, ("error", "invalid_request"));
         }
 
-        if (request.Resource != Options.Resource)
+        // OpenAI's plugin portal sends no resource (RFC 8707 makes it optional): it means the only one we have.
+        var resource = request.Resource ?? Options.Resource;
+        if (resource != Options.Resource)
             return ClientRedirect(request.RedirectUri, request.State, ("error", "invalid_target"));
 
         if (request.State is { Length: > Constraints.MaxOAuthStateLength })
@@ -138,7 +140,7 @@ public class OAuthService(
                 request.RedirectUri,
                 request.State,
                 codeChallenge,
-                request.Resource),
+                resource),
             cancellationToken);
 
         return QueryHelpers.AddQueryString(ConsentPageUrl, "request", requestId.ToString());
