@@ -6,9 +6,9 @@ using ModelContextProtocol.Client;
 namespace Laraue.Apps.Boards.IntegrationTests;
 
 /// <summary>
-/// The Claude connector directory requires every tool to have a title and say whether it only reads
-/// (readOnlyHint) or, if it writes, whether it destroys data (destructiveHint). Checked through a real
-/// client, so it covers what the SDK actually sends.
+/// The Claude and OpenAI directories require every tool to have a title (Claude) and explicit readOnlyHint,
+/// destructiveHint and openWorldHint (OpenAI, on read tools too). Checked through a real client, so it covers
+/// what the SDK actually sends.
 /// </summary>
 [Collection("IntegrationTest")]
 public class McpToolAnnotationsTests(WebApiTestHost webApiHost, McpHostTestHost mcpHost)
@@ -33,9 +33,8 @@ public class McpToolAnnotationsTests(WebApiTestHost webApiHost, McpHostTestHost 
             Assert.NotNull(annotations);
             Assert.False(string.IsNullOrWhiteSpace(annotations.Title), $"{tool.Name} has no title");
             Assert.True(annotations.ReadOnlyHint is not null, $"{tool.Name} has no readOnlyHint");
-            Assert.True(
-                annotations.ReadOnlyHint == true || annotations.DestructiveHint is not null,
-                $"{tool.Name} writes but has no destructiveHint");
+            Assert.True(annotations.DestructiveHint is not null, $"{tool.Name} has no destructiveHint");
+            Assert.True(annotations.OpenWorldHint is not null, $"{tool.Name} has no openWorldHint");
         });
     }
 
