@@ -76,8 +76,7 @@ public static class WebApplicationBuilderExtensions
             // Confirms and deletes queued for Laraue.Apps.Storage are sent from this host only.
             builder.Services
                 .AddSingleton<Laraue.Apps.Boards.WebApiServices.Storage.StorageReferenceOperationsSender>()
-                .AddHostedService(sp => sp.GetRequiredService<Laraue.Apps.Boards.WebApiServices.Storage.StorageReferenceOperationsSender>())
-                .AddHostedService<Laraue.Apps.Boards.WebApiServices.Storage.TelegramFilesBackfill>();
+                .AddHostedService(sp => sp.GetRequiredService<Laraue.Apps.Boards.WebApiServices.Storage.StorageReferenceOperationsSender>());
 
             builder.Services
                 .AddScoped<IIssuesService, IssuesService>()

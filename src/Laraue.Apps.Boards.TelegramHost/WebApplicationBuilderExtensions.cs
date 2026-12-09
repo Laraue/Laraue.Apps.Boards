@@ -77,6 +77,7 @@ public static class WebApplicationBuilderExtensions
                 .AddScoped<ILinkDestinationReader, LinkDestinationReader>()
                 .AddSingleton<IChatSettingsDocs, ChatSettingsDocs>()
                 .AddScoped<IBotTipsService, BotTipsService>()
+                .AddScoped<IBotTourService, BotTourService>()
                 .AddScoped<IDestinationOptionsReader, DestinationOptionsReader>()
                 .AddScoped<IBacklogStatusReader, BacklogStatusReader>()
                 .AddScoped<ISaveDestinationPicker, SaveDestinationPicker>()

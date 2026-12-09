@@ -100,7 +100,7 @@ public interface IIssueMcpService
     /// <paramref name="comment"/>, when given, is posted as a new comment on the issue in the same
     /// call - omit it to just move the status with no comment.
     /// </summary>
-    Task EditIssueStatus(
+    Task<IssueReference> EditIssueStatus(
         OrganizationAuthData authData,
         string issueKey,
         long statusId,
@@ -111,7 +111,7 @@ public interface IIssueMcpService
     /// Moves the issue to the backlog of <paramref name="spaceKey"/> (BRD-395) - the backlog has a single status,
     /// never picked by id. Same permissions as <see cref="EditIssueStatus"/>.
     /// </summary>
-    Task MoveToBacklog(
+    Task<IssueReference> MoveToBacklog(
         OrganizationAuthData authData,
         string issueKey,
         string spaceKey,
@@ -309,6 +309,15 @@ public interface IIssueMcpService
         OrganizationAuthData authData,
         long commentId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The issue's key and web app link. Doesn't check that the issue exists or can be read: call it only for a key
+    /// an operation has just succeeded on.
+    /// </summary>
+    Task<IssueReference> GetIssueReference(
+        OrganizationAuthData authData,
+        string issueKey,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -386,6 +395,9 @@ public sealed record IssueHistoryPage(IReadOnlyList<IssueHistoryEntry> Entries, 
 /// Document), <see cref="MimeType"/>/<see cref="FileSize"/> the original file's.</summary>
 public sealed record IssueAttachmentSummary(Guid Id, string? FileName, string Type, string? MimeType, long? FileSize);
 
+/// <summary>An issue a tool created or changed.</summary>
+public sealed record IssueReference(string IssueKey, string Url);
+
 /// <summary>
 /// <see cref="CanEdit"/>/<see cref="CanDelete"/> mirror the REST API's own <c>IssueDetailDto.
 /// CanEdit</c> exposure - so a caller can tell whether <see cref="IIssueMcpService.EditIssue"/>/
@@ -400,7 +412,7 @@ public sealed record IssueDetail(
     string Key,
     string Url,
     string Title,
-    string? Content,
+    string? Description,
     string? Status,
     long? StatusId,
     long EpicId,
@@ -974,7 +986,7 @@ public class IssueMcpService(
         return new IssueCommentPage(comments, result.Page, result.HasNextPage);
     }
 
-    public async Task EditIssueStatus(
+    public async Task<IssueReference> EditIssueStatus(
         OrganizationAuthData authData,
         string issueKey,
         long statusId,
@@ -989,10 +1001,10 @@ public class IssueMcpService(
         if (!canMove)
             throw new NotFoundException(string.Format(ErrorMessages.EntityNotFound, "Status", statusId));
 
-        await MoveToStatus(authData, issueId, statusId, comment, cancellationToken);
+        return await MoveToStatus(authData, issueId, statusId, comment, cancellationToken);
     }
 
-    public async Task MoveToBacklog(
+    public async Task<IssueReference> MoveToBacklog(
         OrganizationAuthData authData,
         string issueKey,
         string spaceKey,
@@ -1002,7 +1014,18 @@ public class IssueMcpService(
         var issueId = await GetIssueIdToUpdate(authData, issueKey, cancellationToken);
         var statusId = await GetBacklogStatusId(authData, spaceKey, cancellationToken);
 
-        await MoveToStatus(authData, issueId, statusId, comment, cancellationToken);
+        return await MoveToStatus(authData, issueId, statusId, comment, cancellationToken);
+    }
+
+    public async Task<IssueReference> GetIssueReference(
+        OrganizationAuthData authData,
+        string issueKey,
+        CancellationToken cancellationToken)
+    {
+        var key = new IssueKey(issueKey);
+        var organization = await GetOrganizationSlugAsync(authData.OrganizationId, cancellationToken);
+
+        return new IssueReference(key.ToString(), issueUrlBuilder.Build(organization.Slug, organization.SlugPostfix, key));
     }
 
     /// <summary>
@@ -1043,7 +1066,7 @@ public class IssueMcpService(
     /// <summary>
     /// Moves the issue to a status the caller has already checked access to.
     /// </summary>
-    private async Task MoveToStatus(
+    private async Task<IssueReference> MoveToStatus(
         OrganizationAuthData authData,
         long issueId,
         long statusId,
@@ -1058,6 +1081,14 @@ public class IssueMcpService(
             comment,
             cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        // A move to another space gives the issue a new key.
+        var number = await context.ActiveIssues()
+            .Where(i => i.Id == issueId)
+            .Select(i => new { SpaceKey = i.IssueNumber!.Space!.Key, i.IssueNumber.Number })
+            .SingleAsync(cancellationToken);
+
+        return await GetIssueReference(authData, new IssueKey(number.SpaceKey, number.Number).ToString(), cancellationToken);
     }
 
     public async Task<string> CreateIssue(

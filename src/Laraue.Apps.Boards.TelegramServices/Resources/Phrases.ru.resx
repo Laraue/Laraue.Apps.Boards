@@ -54,28 +54,11 @@
         <value>Статус</value>
     </data>
     <data name="Start" xml:space="preserve">
-        <value>👋 Привет! Я Message Board Bot.
+        <value>👋 Привет! Я бот Laraue Boards.
 
-Я размещу твои сообщения на Kanban досках. Напиши мне или перешли сообщение — и я сделаю его карточкой.
+Напиши мне или перешли сообщение — я сделаю из него карточку на твоей доске. Отредактируй сообщение — карточка обновится.
 
-Как я работаю:
-1. Напиши мне или перешли сообщение
-2. Я отвечу новой карточкой и ссылкой на неё
-3. Отредактируй сообщение — я отреагирую ❤ и обновлю карточку (удаление сообщения НЕ удалит карточку)
-
-🧭 Впервые здесь? Открой приложение кнопкой ниже: доска «Знакомство» покажет остальное.
-
-📖 Документация: https://boards.laraue.com/ru/documentation
-
-🔍 Поиск из любого чата: напиши @msgboard_bot и свой запрос прямо в поле ввода сообщения.
-
-Полнотекстовый поиск, сортировки, фильтры и многое другое — в твоих досках: {0} (доступны и в Мини-Приложении 👇)</value>
-    </data>
-    <data name="OpenMiniApp" xml:space="preserve">
-        <value>Запустить приложение</value>
-    </data>
-    <data name="Help" xml:space="preserve">
-        <value>📖 Документация: https://boards.laraue.com/ru/documentation</value>
+Отправь /help, чтобы узнать, что я ещё умею.</value>
     </data>
     <data name="LinkChangeLink" xml:space="preserve">
         <value>Изменить связь</value>
@@ -95,6 +78,9 @@
     <data name="DocsChatSettingsPath" xml:space="preserve">
         <value>/ru/documentation/integrations/telegram-chat-settings</value>
     </data>
+    <data name="DocsInlineSearchPath" xml:space="preserve">
+        <value>/ru/documentation/integrations/telegram-inline-search</value>
+    </data>
     <data name="DocsWhichToChooseButton" xml:space="preserve">
         <value>📖 Что выбрать?</value>
     </data>
@@ -102,10 +88,10 @@
         <value>❓ Спрашивать пространство каждый раз</value>
     </data>
     <data name="LinkAskEpicEachTime" xml:space="preserve">
-        <value>❓ Спрашивать эпик каждый раз</value>
+        <value>❓ Спрашивать доску каждый раз</value>
     </data>
     <data name="LinkAskStatusEachTime" xml:space="preserve">
-        <value>❓ Спрашивать статус каждый раз</value>
+        <value>❓ Спрашивать колонку каждый раз</value>
     </data>
     <data name="LinkDestinationChosenEachTime" xml:space="preserve">
         <value>❓ выбирается каждый раз</value>
@@ -142,7 +128,7 @@
         <value>👍 Подтверждать реакцией</value>
     </data>
     <data name="SettingsChangeDestination" xml:space="preserve">
-        <value>📍 Изменить назначение</value>
+        <value>📍 Изменить, куда сохранять</value>
     </data>
     <data name="LinkRequireAdmin" xml:space="preserve">
         <value>Пользователь должен быть администратором группы</value>
@@ -163,7 +149,7 @@
         <value>← Назад</value>
     </data>
     <data name="LinkChooseEpic" xml:space="preserve">
-        <value>Выберите эпик в {0}:</value>
+        <value>Выберите доску в {0}:</value>
     </data>
     <data name="LinkConfirmed" xml:space="preserve">
         <value>✅ Этот чат теперь связан с
@@ -172,7 +158,7 @@
 {1}</value>
     </data>
     <data name="LinkChooseStatus" xml:space="preserve">
-        <value>Выберите статус в {0}:</value>
+        <value>Выберите колонку в {0}:</value>
     </data>
     <data name="LinkUnlinked" xml:space="preserve">
         <value>Этот чат больше не связан ни с одной организацией или пространством.</value>
@@ -205,7 +191,7 @@
         <value>✋ Только через /save</value>
     </data>
     <data name="SaveModeInstructionsEachMessage" xml:space="preserve">
-        <value>Каждое отправленное сюда сообщение будет добавлено как карточка. Хорошо подходит для личного использования, когда разные чаты связаны с разными назначениями.</value>
+        <value>Каждое отправленное сюда сообщение будет добавлено как карточка. Хорошо подходит для личного использования, когда разные чаты сохраняют в разные места.</value>
     </data>
     <data name="SaveModeInstructionsBotMentioned" xml:space="preserve">
         <value>Ответьте на сообщение и отправьте /save, чтобы превратить его в карточку. Хорошо подходит для чатов компании с активным обсуждением, где карточку нужно создавать только иногда.</value>
@@ -304,5 +290,44 @@
     </data>
     <data name="IssuePreviewSourceFooter" xml:space="preserve">
         <value>💬 {0} · {1} · {2:yyyy-MM-dd HH:mm} UTC</value>
+    </data>
+    <data name="TourIntro" xml:space="preserve">
+        <value>🎉 Отлично, первая карточка сохранена в «{0}»! Отредактируйте сообщение, и карточка обновится; если удалить сообщение, карточка останется. Отправьте /help, чтобы узнать, что ещё умеет бот.</value>
+    </data>
+    <data name="TourHint1Title" xml:space="preserve">
+        <value>⚙️ Режимы чата</value>
+    </data>
+    <data name="TourHint1Text" xml:space="preserve">
+        <value>Каждое отправленное сюда сообщение становится карточкой в вашем первом пространстве. Отправьте /link, чтобы это изменить: например, каждый раз спрашивать, куда сохранить, или не присылать ссылку на карточку.</value>
+    </data>
+    <data name="TourHint2Title" xml:space="preserve">
+        <value>👥 Отдельный чат</value>
+    </data>
+    <data name="TourHint2Text" xml:space="preserve">
+        <value>Создайте отдельную группу — только для себя или для совместной работы, — добавьте в неё бота и привяжите чат. У каждого чата своя настройка: одна группа может быть блокнотом для заметок, другая — командным чатом, где бот помогает команде.</value>
+    </data>
+    <data name="TourHint3Title" xml:space="preserve">
+        <value>🔎 Встроенный поиск</value>
+    </data>
+    <data name="TourHint3Text" xml:space="preserve">
+        <value>Введите @msgboard_bot и запрос в любом чате, чтобы найти задачу и отправить ссылку на неё.</value>
+    </data>
+    <data name="TourTrySearch" xml:space="preserve">
+        <value>🔎 Попробовать</value>
+    </data>
+    <data name="TourProgress" xml:space="preserve">
+        <value>{0} / {1}</value>
+    </data>
+    <data name="TourBack" xml:space="preserve">
+        <value>◀ Назад</value>
+    </data>
+    <data name="TourNext" xml:space="preserve">
+        <value>Дальше ▶</value>
+    </data>
+    <data name="TourDone" xml:space="preserve">
+        <value>Понятно</value>
+    </data>
+    <data name="TourOpenBoard" xml:space="preserve">
+        <value>📋 Открыть доску</value>
     </data>
 </root>

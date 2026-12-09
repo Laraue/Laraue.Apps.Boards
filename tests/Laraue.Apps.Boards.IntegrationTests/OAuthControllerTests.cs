@@ -98,6 +98,17 @@ public class OAuthControllerTests(WebApiTestHost host) : IClassFixture<WebApiTes
     }
 
     [Fact]
+    public async Task Authorize_ShouldAskForConsent_WhenResourceIsNotSent()
+    {
+        var parameters = AuthorizeParameters();
+        parameters.Remove("resource");
+
+        var location = await AuthorizeAsync(parameters);
+
+        Assert.DoesNotContain("error=", location);
+    }
+
+    [Fact]
     public async Task Token_ShouldIssueApiKey_WhenConsentWasApproved()
     {
         using var testScope = host.CreateTestScope();

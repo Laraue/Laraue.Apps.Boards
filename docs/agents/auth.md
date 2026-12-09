@@ -74,7 +74,7 @@ dynamically registered client, and both would bring token tables next to `ApiKey
   isn't checked: ChatGPT's document says `private_key_jwt` but supports `none`, the only method Boards offers.
 - **Authorize** (`GET /api/oauth/authorize`, anonymous): fetches the client document, checks `redirect_uri` against its
   `redirect_uris` (exact, but any port for a loopback one), then `response_type=code`, PKCE S256 and `resource` =
-  `OAuth:Resource` (the MCP URL). Until the redirect URI is trusted, errors go to the web app's consent page
+  `OAuth:Resource` (the MCP URL); a missing `resource` means that one, since OpenAI's plugin portal sends none. Until the redirect URI is trusted, errors go to the web app's consent page
   (`OAuth:ConsentPagePath` with `?error=`); after that to the client with `error`, `state` and `iss` (RFC 9207). A valid
   request is saved and the browser goes to the consent page with `?request=<id>`.
 - **Consent** (`/api/oauth/requests/{id}`, get/approve/deny, `AuthSchemas.User`): laraue-boards' `/oauth/consent` page

@@ -29,9 +29,9 @@ Lets a program (e.g. Claude via a remote MCP connector) act as an organization m
 - Tool types (`Tools/IssueTools.cs`, `[McpServerToolType]`) are thin adapters: resolve `OrganizationAuthData` from
   `IHttpContextAccessor`, call a service, return. All logic is in `Services/IssueMcpService.cs` (`IIssueMcpService`),
   on the same `IAccessService`/`ICoreIssuesService` path as REST.
-- Every tool's `[McpServerTool(...)]` sets `Title`, `ReadOnly` and `OpenWorld = false`, and a writing tool also
-  `Destructive` (true when it removes or replaces data: `edit_*`, `delete_*`) and `Idempotent` - the Claude connector
-  directory requires a title and readOnly/destructive hints (BRD-362). `McpToolAnnotationsTests` checks every tool.
+- Every tool's `[McpServerTool(...)]` sets `Title`, `ReadOnly`, `Destructive` (true when it removes or replaces data:
+  `edit_*`, `delete_*`) and `OpenWorld = false`, and a writing tool also `Idempotent` - the Claude directory requires a
+  title, OpenAI's all three hints on read tools too (BRD-362). `McpToolAnnotationsTests` checks every tool.
 - `McpServerOptions.ServerInstructions` (`McpServerInstructions.cs`) goes to every client - keep it a short overview;
   per-tool details belong in `[Description]`. Some clients cut it off, so it stays within 2048 characters
   (`McpServerInstructionsTests`).
@@ -39,6 +39,9 @@ Lets a program (e.g. Claude via a remote MCP connector) act as an organization m
   version/auth header: embedded as `ServerManifest` and served by `GET /mcp/server-card` (URL from
   `ServerCard:PublicMcpUrl`). Bump the version there - major for breaking tool changes (2.0.0 renames, 3.0.0 comment
   split).
+- **Tool results** (`Tools/ToolResults.cs`) are named objects, never a bare value, a top-level array or nothing
+  (BRD-360), and none has a top-level `content` field: ChatGPT showed `get_issue` as `{}` while it had one (BRD-362).
+  `McpToolResultTests` guards this. Moving an issue to another space changes its key, so the move tools return the new one.
 - The server has no resources. `resources/list` and `resources/templates/list` still answer with empty lists (so it
   declares the `resources` capability), because clients such as Codex call them regardless and the SDK logs each refused
   call as a failed request (BRD-406).

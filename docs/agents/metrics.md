@@ -23,7 +23,9 @@ Prometheus on every host's `/_metrics` (`System.Diagnostics.Metrics`, meter `Lar
   created in the last 1d/7d/30d by `Issue.CreatedVia`: web, telegram, mcp, onboarding - deleted ones included, it counts
   creations; use it rather than `increase(boards_issues_created_total)`, which loses events on restart),
   `boards_bot_messages_in_window{window, kind, outcome}` (the bot's unprompted messages, see "Bot welcome", by outcome:
-  `failed`, `card_within_24h` - a card from Telegram within a day of the message - or `no_card`). Soft-deleted
+  `failed`, `card_within_24h` - a card from Telegram within a day of the message - or `no_card`; every
+  `BotMessageKind` gets its own `kind` label automatically, so the tour's introduction is `kind="tour"`, sent right after
+  the first card: its `card_within_24h` means a further card, not the first). Soft-deleted
   rows aren't counted elsewhere. Query with `max()`.
 - **Funnel** (BRD-348): `boards_funnel_users{cohort, method, step}` - users who signed up in the cohort window (`7d`,
   `30d`, `all`, by `User.CreatedAt`) and reached each step, by their sign-in methods now (`telegram`, `google`, `both`).
