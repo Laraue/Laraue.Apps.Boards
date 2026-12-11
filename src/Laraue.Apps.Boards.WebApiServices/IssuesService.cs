@@ -1382,6 +1382,7 @@ public class IssuesService(
                 Type = x.Type,
                 Name = x.Name,
                 Color = x.Color,
+                Icon = x.Icon,
                 Value = values.GetValueOrDefault(x.AttributeId, string.Empty),
                 ListValues = listValuesByAttributeId.GetValueOrDefault(x.AttributeId, []),
                 IsInactive = !x.IsEnabled,
@@ -2307,6 +2308,7 @@ public record DetailIssueAttributeDto
     public required string Name { get; set; }
     public required string Value { get; set; }
     public required string Color { get; set; }
+    public required AttributeIcon Icon { get; set; }
     public required IssueAttributeListValueDto[] ListValues { get; set; }
 
     /// <summary>
