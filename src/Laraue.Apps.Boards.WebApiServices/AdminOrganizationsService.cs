@@ -624,7 +624,7 @@ public record CreateAttributeRequest
     /// The attribute's icon (BRD-423); <see cref="AttributeIcon.Tag"/> when not sent.
     /// </summary>
     [EnumDataType(typeof(AttributeIcon))]
-    public AttributeIcon Icon { get; set; } = AttributeIcon.Tag;
+    public AttributeIcon Icon { get; set; }
 
     public required AttributeType Type { get; set; }
 
