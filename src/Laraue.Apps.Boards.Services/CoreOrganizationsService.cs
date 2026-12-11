@@ -108,6 +108,7 @@ public interface ICoreOrganizationsService
         long organizationId,
         string name,
         string color,
+        AttributeIcon icon,
         AttributeType attributeType,
         string[]? listValues,
         bool isEnabled,
@@ -121,6 +122,7 @@ public interface ICoreOrganizationsService
         long attributeId,
         string name,
         string color,
+        AttributeIcon? icon,
         UpdateAttributeListValueRequest[]? listValues,
         bool? isEnabled,
         bool? showOnCard,
@@ -551,6 +553,7 @@ public class CoreOrganizationsService(
         long organizationId,
         string name,
         string color,
+        AttributeIcon icon,
         AttributeType attributeType,
         string[]? listValues,
         bool isEnabled,
@@ -566,6 +569,7 @@ public class CoreOrganizationsService(
             Name = name,
             AttributeType = attributeType,
             Color = color,
+            Icon = icon,
             OrganizationId = organizationId,
             IsEnabled = isEnabled,
             ShowOnCard = showOnCard,
@@ -588,6 +592,7 @@ public class CoreOrganizationsService(
         long attributeId,
         string name,
         string color,
+        AttributeIcon? icon,
         UpdateAttributeListValueRequest[]? listValues,
         bool? isEnabled,
         bool? showOnCard,
@@ -603,6 +608,10 @@ public class CoreOrganizationsService(
                     setters
                         .SetProperty(x => x.Name, name)
                         .SetProperty(x => x.Color, color);
+                    if (icon.HasValue)
+                    {
+                        setters.SetProperty(x => x.Icon, icon.Value);
+                    }
                     if (isEnabled.HasValue)
                     {
                         setters.SetProperty(x => x.IsEnabled, isEnabled.Value);

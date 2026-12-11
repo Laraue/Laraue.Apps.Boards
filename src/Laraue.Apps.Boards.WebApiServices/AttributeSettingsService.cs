@@ -143,6 +143,7 @@ public class AttributeSettingsService(
                 Id = x.AttributeId,
                 Name = x.Name,
                 Color = x.Color,
+                Icon = x.Icon,
                 Type = x.Type,
                 IsEnabled = x.IsEnabled,
                 ShowOnCard = x.ShowOnCard,

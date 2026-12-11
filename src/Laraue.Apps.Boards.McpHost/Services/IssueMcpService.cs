@@ -503,7 +503,7 @@ public sealed record MemberSummary(Guid Id, string DisplayName);
 /// otherwise; a List value is set by passing one of its <see cref="AttributeListValueSummary.Id"/>s
 /// as plain text (e.g. "42"), not its display value.
 /// </summary>
-public sealed record AttributeSummary(long Id, string Name, string Type, IReadOnlyList<AttributeListValueSummary>? ListValues);
+public sealed record AttributeSummary(long Id, string Name, string Type, string Icon, IReadOnlyList<AttributeListValueSummary>? ListValues);
 
 public sealed record AttributeListValueSummary(long Id, string Value);
 
@@ -1417,6 +1417,7 @@ public class IssueMcpService(
                 a.Id,
                 a.Name,
                 a.AttributeType.ToString(),
+                a.Icon.ToString(),
                 a.AttributeType == AttributeType.List
                     ? a.AttributeListValues!.Select(v => new AttributeListValueSummary(v.Id, v.Value)).ToList()
                     : null))
