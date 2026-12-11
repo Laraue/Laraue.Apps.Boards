@@ -347,9 +347,9 @@ public class OrganizationHistoryReader(
 
         var attributes = (await context.Attributes
             .Where(s => possibleAttributeIds.Contains(s.Id))
-            .Select(s => new { Id = s.Id.ToString(), s.AttributeType, s.Color })
+            .Select(s => new { Id = s.Id.ToString(), s.AttributeType, s.Color, s.Icon })
             .ToArrayAsyncEF(cancellationToken))
-            .ToDictionary(x => x.Id, x => new AttributeData(x.Color, x.AttributeType));
+            .ToDictionary(x => x.Id, x => new AttributeData(x.Color, x.Icon, x.AttributeType));
 
         var epicColors = await context.Epics
             .Where(s => possibleEpicIds.Contains(s.Id))
@@ -376,7 +376,7 @@ public class OrganizationHistoryReader(
         return result;
     }
 
-    private record AttributeData(string Color, AttributeType Type);
+    private record AttributeData(string Color, AttributeIcon Icon, AttributeType Type);
     private record StatusData(string Color, StatusCategory Category);
     
     private static HistoryItemChange MapChange(
@@ -421,8 +421,10 @@ public class OrganizationHistoryReader(
                 AttributeType = item.ParentId is not null ? attributes[item.ParentId].Type : default,
                 NewValueName = item.NewDisplayValue,
                 NewValueColor = item.ParentId is not null ? attributes[item.ParentId].Color : null,
+                NewValueIcon = item.ParentId is not null ? attributes[item.ParentId].Icon : null,
                 OldValueName = item.OldDisplayValue,
                 OldValueColor = item.ParentId is not null ? attributes[item.ParentId].Color : null,
+                OldValueIcon = item.ParentId is not null ? attributes[item.ParentId].Icon : null,
             },
             PropertyType.Attachment => new IssueHistoryAttachmentChange
             {

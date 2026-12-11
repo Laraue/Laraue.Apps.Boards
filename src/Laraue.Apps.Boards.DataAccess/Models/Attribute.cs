@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Laraue.Apps.Boards.DataAccess.Enums;
 
 namespace Laraue.Apps.Boards.DataAccess.Models;
 
@@ -19,6 +20,12 @@ public class Attribute
     public required string Color { get; set; }
     
     public required AttributeType AttributeType { get; set; }
+
+    /// <summary>
+    /// The icon shown next to the attribute's name and values (BRD-423). Attributes created before it could be chosen
+    /// have <see cref="AttributeIcon.Tag"/>.
+    /// </summary>
+    public AttributeIcon Icon { get; set; } = AttributeIcon.Tag;
 
     /// <summary>
     /// Whether the attribute is used in spaces and epics that don't override the attribute settings (BRD-179).

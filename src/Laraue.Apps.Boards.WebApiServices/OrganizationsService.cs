@@ -313,6 +313,7 @@ public class OrganizationsService(
             {
                 Type = x.AttributeType,
                 Color = x.Color,
+                Icon = x.Icon,
                 Name = x.Name,
                 Id = x.Id,
                 IsEnabled = x.IsEnabled,
@@ -527,6 +528,7 @@ public record AttributeDto
     public required long Id { get; set; }
     public required string Name { get; set; }
     public required string Color { get; set; }
+    public required AttributeIcon Icon { get; set; }
     public required AttributeType Type { get; set; }
 
     /// <summary>

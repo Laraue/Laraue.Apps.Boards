@@ -353,6 +353,7 @@ public class AdminOrganizationsService(
             request.AuthData.OrganizationId,
             request.Name,
             request.Color,
+            request.Icon,
             request.Type,
             request.ListValues?.Select(x => x.Name).ToArray(),
             request.IsEnabled,
@@ -375,6 +376,7 @@ public class AdminOrganizationsService(
             request.Id,
             request.Name,
             request.Color,
+            request.Icon,
             request.ListValues?
                 .Select(x => new UpdateAttributeListValueRequest
                 {
@@ -618,6 +620,12 @@ public record CreateAttributeRequest
     [MaxLength(7)]
     public required string Color { get; set; }
 
+    /// <summary>
+    /// The attribute's icon (BRD-423); <see cref="AttributeIcon.Tag"/> when not sent.
+    /// </summary>
+    [EnumDataType(typeof(AttributeIcon))]
+    public AttributeIcon Icon { get; set; } = AttributeIcon.Tag;
+
     public required AttributeType Type { get; set; }
 
     public NewAttributeListValueDto[]? ListValues { get; set; }
@@ -645,6 +653,11 @@ public record UpdateAttributeRequest
     [MinLength(7)]
     [MaxLength(7)]
     public required string Color { get; set; }
+
+    /// <inheritdoc cref="CreateAttributeRequest.Icon"/>
+    /// <remarks>Left as it is when not sent.</remarks>
+    [EnumDataType(typeof(AttributeIcon))]
+    public AttributeIcon? Icon { get; set; }
 
     public required UpdateAttributeListValueDto[]? ListValues { get; set; }
 

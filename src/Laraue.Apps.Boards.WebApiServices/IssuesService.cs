@@ -1479,6 +1479,7 @@ public class IssuesService(
                         Type = setting.Type,
                         Value = value,
                         Color = setting.Color,
+                        Icon = setting.Icon,
                     });
                 }
             }
@@ -2020,6 +2021,7 @@ public record IssueListAttributeDto
     public required AttributeType Type { get; set; }
     public required string Value { get; set; }
     public required string Color { get; set; }
+    public required AttributeIcon Icon { get; set; }
 }
 
 public record SearchIssueDto : IssueListDto
