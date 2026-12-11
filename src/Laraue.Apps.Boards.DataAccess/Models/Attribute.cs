@@ -25,7 +25,7 @@ public class Attribute
     /// The icon shown next to the attribute's name and values (BRD-423). Attributes created before it could be chosen
     /// have <see cref="AttributeIcon.Tag"/>.
     /// </summary>
-    public AttributeIcon Icon { get; set; } = AttributeIcon.Tag;
+    public AttributeIcon Icon { get; set; }
 
     /// <summary>
     /// Whether the attribute is used in spaces and epics that don't override the attribute settings (BRD-179).

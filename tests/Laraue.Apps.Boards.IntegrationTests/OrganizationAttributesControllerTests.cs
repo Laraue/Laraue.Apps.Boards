@@ -108,6 +108,85 @@ public class OrganizationAttributesControllerTests(WebApiTestHost host) : IClass
     }
 
     [Fact]
+    public async Task CreateAttribute_ShouldUseTagIcon_WhenIconIsNotSent()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+
+        await CreateAttributeAsync(organization.Id, ownerId, new CreateAttributeRequest
+        {
+            Name = "Story points",
+            Color = "#000000",
+            Type = AttributeType.Integer,
+        });
+
+        var storyPoints = (await GetAttributesAsync(organization.Id, ownerId)).Single(x => x.Name == "Story points");
+        Assert.Equal(AttributeIcon.Tag, storyPoints.Icon);
+    }
+
+    [Fact]
+    public async Task CreateAttribute_ShouldSaveIcon_WhenItIsSent()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+
+        await CreateAttributeAsync(organization.Id, ownerId, new CreateAttributeRequest
+        {
+            Name = "Deadline",
+            Color = "#000000",
+            Icon = AttributeIcon.Calendar,
+            Type = AttributeType.Date,
+        });
+
+        var deadline = (await GetAttributesAsync(organization.Id, ownerId)).Single(x => x.Name == "Deadline");
+        Assert.Equal(AttributeIcon.Calendar, deadline.Icon);
+    }
+
+    [Fact]
+    public async Task UpdateAttribute_ShouldChangeIcon_WhenItIsSent()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var priorityId = AttributeId(organization, "Priority");
+
+        await UpdateAttributeAsync(organization.Id, ownerId, priorityId, new UpdateAttributeRequest
+        {
+            Name = "Priority",
+            Color = "#000000",
+            Icon = AttributeIcon.Flag,
+            ListValues = null,
+        });
+
+        var priority = (await GetAttributesAsync(organization.Id, ownerId)).Single(x => x.Id == priorityId);
+        Assert.Equal(AttributeIcon.Flag, priority.Icon);
+    }
+
+    [Fact]
+    public async Task UpdateAttribute_ShouldKeepIcon_WhenItIsNotSent()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await InitializeAsync(testScope, ownerId);
+        var priorityId = AttributeId(organization, "Priority");
+        await testScope.Database.Attributes
+            .Where(x => x.Id == priorityId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Icon, AttributeIcon.Flag));
+
+        await UpdateAttributeAsync(organization.Id, ownerId, priorityId, new UpdateAttributeRequest
+        {
+            Name = "Urgency",
+            Color = "#000000",
+            ListValues = null,
+        });
+
+        var priority = (await GetAttributesAsync(organization.Id, ownerId)).Single(x => x.Id == priorityId);
+        Assert.Equal(AttributeIcon.Flag, priority.Icon);
+    }
+
+    [Fact]
     public async Task ReorderAttributes_ShouldListAttributesInNewOrder_WhenEveryAttributeIsGiven()
     {
         using var testScope = host.CreateTestScope();
