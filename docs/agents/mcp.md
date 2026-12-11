@@ -38,7 +38,7 @@ Lets a program (e.g. Claude via a remote MCP connector) act as an organization m
 - `server.json` (MCP registry manifest, published with `mcp-publisher`) is the single source of name/title/description/
   version/auth header: embedded as `ServerManifest` and served by `GET /mcp/server-card` (URL from
   `ServerCard:PublicMcpUrl`). Bump the version there - major for breaking tool changes (2.0.0 renames, 3.0.0 comment
-  split).
+  split), minor for additive ones (a new field, a hint in a description).
 - **Tool results** (`Tools/ToolResults.cs`) are named objects, never a bare value, a top-level array or nothing
   (BRD-360), and none has a top-level `content` field: ChatGPT showed `get_issue` as `{}` while it had one (BRD-362).
   `McpToolResultTests` guards this. Moving an issue to another space changes its key, so the move tools return the new one.

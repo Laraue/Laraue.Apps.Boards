@@ -103,7 +103,8 @@ Solution: `Laraue.Apps.Boards.sln`.
   search, preview formatting).
 - `Boards.WebApiHost` / `Boards.WebApiServices` - the web/Mini App REST host and its logic.
 - `Boards.McpHost` - an independently deployable MCP server over HTTP (`/mcp`) for machine callers authenticated by API
-  key. See "API keys and MCP access".
+  key. See "API keys and MCP access". **Any change to what an MCP tool accepts or returns (a new field included) bumps
+  `version` in `Boards.McpHost/server.json`** in the same PR: major when it breaks clients, minor when it only adds.
 - `Retro.Services`, `Retro.WebApiServices`, `Retro.WebApiHost` - the retro board as its **own deployable** (own
   `Program.cs`, port, `appsettings`, DI wiring - nothing shared with Boards' `AddCoreServices()`/
   `AddDatabaseServices()`). It's the only SignalR/WebSocket feature (`RetroHub`, `/hubs/retro`), kept apart so nginx
