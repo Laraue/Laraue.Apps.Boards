@@ -108,7 +108,7 @@ public interface ICoreOrganizationsService
         long organizationId,
         string name,
         string color,
-        AttributeIcon icon,
+        AppIcon icon,
         AttributeType attributeType,
         string[]? listValues,
         bool isEnabled,
@@ -122,7 +122,7 @@ public interface ICoreOrganizationsService
         long attributeId,
         string name,
         string color,
-        AttributeIcon? icon,
+        AppIcon? icon,
         UpdateAttributeListValueRequest[]? listValues,
         bool? isEnabled,
         bool? showOnCard,
@@ -506,7 +506,7 @@ public class CoreOrganizationsService(
     {
         return await context.ActiveSpaces()
             .Where(x => x.OrganizationId == organizationId)
-            .Select(x => new PermittableSpace(x.Key, x.Name, x.Color))
+            .Select(x => new PermittableSpace(x.Key, x.Name, x.Color, x.Icon))
             .ToArrayAsyncEF(cancellationToken);
     }
     
@@ -553,7 +553,7 @@ public class CoreOrganizationsService(
         long organizationId,
         string name,
         string color,
-        AttributeIcon icon,
+        AppIcon icon,
         AttributeType attributeType,
         string[]? listValues,
         bool isEnabled,
@@ -592,7 +592,7 @@ public class CoreOrganizationsService(
         long attributeId,
         string name,
         string color,
-        AttributeIcon? icon,
+        AppIcon? icon,
         UpdateAttributeListValueRequest[]? listValues,
         bool? isEnabled,
         bool? showOnCard,
@@ -849,7 +849,7 @@ public record DirectSpaceAccessLevel
     public bool CanDeleteIssues { get; set; }
 }
 
-public record PermittableSpace(string Key, string Name, string Color);
+public record PermittableSpace(string Key, string Name, string Color, AppIcon Icon);
 
 public record CreateOrganizationResponse
 {

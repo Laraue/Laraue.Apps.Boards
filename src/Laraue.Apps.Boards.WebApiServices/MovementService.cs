@@ -126,6 +126,7 @@ public class MovementService(
                 {
                     Key = x.Key,
                     Color = x.Color,
+                    Icon = x.Icon,
                     Name = x.Name,
                 })
                 .ToArrayAsyncLinqToDB(cancellationToken),
@@ -205,4 +206,5 @@ public record DestinationSpace
     public required string Key { get; set; }
     public required string Name { get; set; }
     public required string Color { get; set; }
+    public required AppIcon Icon { get; set; }
 }

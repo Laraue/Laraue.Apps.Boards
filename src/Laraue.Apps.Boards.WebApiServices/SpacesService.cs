@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Laraue.Apps.Boards.Common;
 using Laraue.Apps.Boards.DataAccess;
+using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.Services;
 using Laraue.Apps.Boards.Services.Attributes;
 using Laraue.Apps.Boards.WebApiServices.Resources;
@@ -64,6 +65,7 @@ public class SpacesService(
                 {
                     Name = x.Name,
                     Color = x.Color,
+                    Icon = x.Icon,
                     Key = x.Key,
                 })
                 .ToArrayAsyncLinqToDB(cancellationToken),
@@ -145,6 +147,7 @@ public class SpacesService(
             request.Key,
             request.Name,
             request.Color,
+            request.Icon,
             cancellationToken);
     }
 
@@ -172,6 +175,10 @@ public class SpacesService(
                     .SetProperty(x => x.Color, request.Color)
                     .SetProperty(x => x.Name, request.Name)
                     .SetProperty(x => x.Key, request.NewKey.ToUpper());
+                if (request.Icon is { } icon)
+                {
+                    setters.SetProperty(x => x.Icon, icon);
+                }
                 if (request.Description is not null)
                 {
                     setters.SetProperty(x => x.Description, description);
@@ -250,6 +257,12 @@ public record CreateSpaceRequest
     [MaxLength(7)]
     [MinLength(7)]
     public required string Color { get; set; }
+
+    /// <summary>
+    /// The space's icon (BRD-425); <see cref="AppIcon.Stack"/> when not sent.
+    /// </summary>
+    [EnumDataType(typeof(AppIcon))]
+    public AppIcon Icon { get; set; } = AppIcon.Stack;
     
     [SpaceKey]
     public required string Key { get; set; }
@@ -268,6 +281,12 @@ public record UpdateSpaceRequest
     [MaxLength(7)]
     [MinLength(7)]
     public required string Color { get; set; }
+
+    /// <summary>
+    /// The space's icon (BRD-425); null leaves it as it is.
+    /// </summary>
+    [EnumDataType(typeof(AppIcon))]
+    public AppIcon? Icon { get; set; }
     
     [SpaceKey]
     public required string NewKey { get; set; }
@@ -319,6 +338,7 @@ public record SpaceListDto
 {
     public required string Name { get; set; }
     public required string Color { get; set; }
+    public required AppIcon Icon { get; set; }
     public required string Key { get; set; }
 }
 

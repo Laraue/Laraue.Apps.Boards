@@ -67,7 +67,7 @@ public sealed record AttributeSettingDto
     public required long AttributeId { get; init; }
     public required string Name { get; init; }
     public required string Color { get; init; }
-    public required AttributeIcon Icon { get; init; }
+    public required AppIcon Icon { get; init; }
     public required AttributeType Type { get; init; }
     public required bool IsEnabled { get; init; }
     public required bool ShowOnCard { get; init; }

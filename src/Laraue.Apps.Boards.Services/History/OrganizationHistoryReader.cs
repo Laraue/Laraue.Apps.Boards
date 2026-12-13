@@ -355,9 +355,9 @@ public class OrganizationHistoryReader(
             .Where(s => possibleEpicIds.Contains(s.Id))
             .ToDictionaryAsyncEF(s => s.Id.ToString(), s => s.Color, cancellationToken);
 
-        var spacesColors = await context.Spaces
+        var spaces = await context.Spaces
             .Where(s => possibleSpacesIds.Contains(s.Id))
-            .ToDictionaryAsyncEF(s => s.Id.ToString(), s => s.Color, cancellationToken);
+            .ToDictionaryAsyncEF(s => s.Id.ToString(), s => new SpaceData(s.Color, s.Icon), cancellationToken);
 
         var result = changes
             .Select(x => new
@@ -369,14 +369,16 @@ public class OrganizationHistoryReader(
                     userColors,
                     attributes,
                     epicColors,
-                    spacesColors))
+                    spaces))
             })
             .ToDictionary(x => x.Key, x => x.Changes.ToArray());
 
         return result;
     }
 
-    private record AttributeData(string Color, AttributeIcon Icon, AttributeType Type);
+    private record SpaceData(string Color, AppIcon Icon);
+
+    private record AttributeData(string Color, AppIcon Icon, AttributeType Type);
     private record StatusData(string Color, StatusCategory Category);
     
     private static HistoryItemChange MapChange(
@@ -385,7 +387,7 @@ public class OrganizationHistoryReader(
         Dictionary<string, string> userColors,
         Dictionary<string, AttributeData> attributes,
         Dictionary<string, string> epicColors,
-        Dictionary<string, string> spacesColors)
+        Dictionary<string, SpaceData> spaces)
     {
         return item.PropertyType switch
         {
@@ -448,9 +450,11 @@ public class OrganizationHistoryReader(
             PropertyType.Space => new IssueHistorySpaceChange
             {
                 NewSpaceName = item.NewDisplayValue,
-                NewSpaceColor = item.NewValueId is not null ? spacesColors[item.NewValueId] : null,
+                NewSpaceColor = item.NewValueId is not null ? spaces[item.NewValueId].Color : null,
+                NewSpaceIcon = item.NewValueId is not null ? spaces[item.NewValueId].Icon : null,
                 OldSpaceName = item.OldDisplayValue,
-                OldSpaceColor = item.OldValueId is not null ? spacesColors[item.OldValueId] : null,
+                OldSpaceColor = item.OldValueId is not null ? spaces[item.OldValueId].Color : null,
+                OldSpaceIcon = item.OldValueId is not null ? spaces[item.OldValueId].Icon : null,
             },
             PropertyType.IssueLink => new IssueHistoryLinkChange
             {

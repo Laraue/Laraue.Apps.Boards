@@ -67,10 +67,10 @@ public record IssueHistoryPropertyChange : HistoryItemChange
     public required AttributeType AttributeType { get; set; }
     public required string? OldValueName { get; set; }
     public required string? OldValueColor { get; set; }
-    public required AttributeIcon? OldValueIcon { get; set; }
+    public required AppIcon? OldValueIcon { get; set; }
     public required string? NewValueName { get; set; }
     public required string? NewValueColor { get; set; }
-    public required AttributeIcon? NewValueIcon { get; set; }
+    public required AppIcon? NewValueIcon { get; set; }
 }
 
 public record IssueHistoryAttachmentChange : HistoryItemChange
@@ -98,8 +98,10 @@ public record IssueHistorySpaceChange : HistoryItemChange
 {
     public required string? OldSpaceName { get; set; }
     public required string? OldSpaceColor { get; set; }
+    public required AppIcon? OldSpaceIcon { get; set; }
     public required string? NewSpaceName { get; set; }
     public required string? NewSpaceColor { get; set; }
+    public required AppIcon? NewSpaceIcon { get; set; }
 }
 
 /// <summary>
