@@ -621,10 +621,10 @@ public record CreateAttributeRequest
     public required string Color { get; set; }
 
     /// <summary>
-    /// The attribute's icon (BRD-423); <see cref="AttributeIcon.Tag"/> when not sent.
+    /// The attribute's icon (BRD-423); <see cref="AppIcon.Tag"/> when not sent.
     /// </summary>
-    [EnumDataType(typeof(AttributeIcon))]
-    public AttributeIcon Icon { get; set; }
+    [EnumDataType(typeof(AppIcon))]
+    public AppIcon Icon { get; set; }
 
     public required AttributeType Type { get; set; }
 
@@ -656,8 +656,8 @@ public record UpdateAttributeRequest
 
     /// <inheritdoc cref="CreateAttributeRequest.Icon"/>
     /// <remarks>Left as it is when not sent.</remarks>
-    [EnumDataType(typeof(AttributeIcon))]
-    public AttributeIcon? Icon { get; set; }
+    [EnumDataType(typeof(AppIcon))]
+    public AppIcon? Icon { get; set; }
 
     public required UpdateAttributeListValueDto[]? ListValues { get; set; }
 

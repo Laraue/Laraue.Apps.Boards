@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Laraue.Apps.Boards.DataAccess.Enums;
 
 namespace Laraue.Apps.Boards.DataAccess.Models;
 
@@ -17,6 +18,12 @@ public class Space
     
     [MaxLength(3)]
     public required string Key { get; set; }
+
+    /// <summary>
+    /// The icon the interface shows for the space (BRD-425), from the set shared with attributes. Spaces created
+    /// before the icon could be chosen have <see cref="AppIcon.Stack"/>.
+    /// </summary>
+    public AppIcon Icon { get; set; } = AppIcon.Stack;
 
     /// <summary>
     /// Markdown overview of the space - what it is, how its work is organized - for people on the space page and for the

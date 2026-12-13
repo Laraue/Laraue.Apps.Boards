@@ -1,11 +1,11 @@
 namespace Laraue.Apps.Boards.DataAccess.Enums;
 
 /// <summary>
-/// The icon of an attribute (BRD-423), picked from this predefined set. The values are stored in the database, so an
+/// The icon of an attribute (BRD-423) or a space (BRD-425), picked from this predefined set. The values are stored in the
 /// existing value never changes its number. New icons go to the end. The set was reworked once (all attributes were
 /// reset to <see cref="Tag"/>) so that it fits typical attributes such as priority, issue type or context.
 /// </summary>
-public enum AttributeIcon
+public enum AppIcon
 {
     /// <summary>
     /// The icon every attribute has by default.

@@ -528,7 +528,7 @@ public record AttributeDto
     public required long Id { get; set; }
     public required string Name { get; set; }
     public required string Color { get; set; }
-    public required AttributeIcon Icon { get; set; }
+    public required AppIcon Icon { get; set; }
     public required AttributeType Type { get; set; }
 
     /// <summary>

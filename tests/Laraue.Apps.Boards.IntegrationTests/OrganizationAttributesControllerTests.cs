@@ -122,7 +122,7 @@ public class OrganizationAttributesControllerTests(WebApiTestHost host) : IClass
         });
 
         var storyPoints = (await GetAttributesAsync(organization.Id, ownerId)).Single(x => x.Name == "Story points");
-        Assert.Equal(AttributeIcon.Tag, storyPoints.Icon);
+        Assert.Equal(AppIcon.Tag, storyPoints.Icon);
     }
 
     [Fact]
@@ -136,12 +136,12 @@ public class OrganizationAttributesControllerTests(WebApiTestHost host) : IClass
         {
             Name = "Deadline",
             Color = "#000000",
-            Icon = AttributeIcon.Calendar,
+            Icon = AppIcon.Calendar,
             Type = AttributeType.Date,
         });
 
         var deadline = (await GetAttributesAsync(organization.Id, ownerId)).Single(x => x.Name == "Deadline");
-        Assert.Equal(AttributeIcon.Calendar, deadline.Icon);
+        Assert.Equal(AppIcon.Calendar, deadline.Icon);
     }
 
     [Fact]
@@ -156,12 +156,12 @@ public class OrganizationAttributesControllerTests(WebApiTestHost host) : IClass
         {
             Name = "Priority",
             Color = "#000000",
-            Icon = AttributeIcon.Flag,
+            Icon = AppIcon.Flag,
             ListValues = null,
         });
 
         var priority = (await GetAttributesAsync(organization.Id, ownerId)).Single(x => x.Id == priorityId);
-        Assert.Equal(AttributeIcon.Flag, priority.Icon);
+        Assert.Equal(AppIcon.Flag, priority.Icon);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class OrganizationAttributesControllerTests(WebApiTestHost host) : IClass
         var priorityId = AttributeId(organization, "Priority");
         await testScope.Database.Attributes
             .Where(x => x.Id == priorityId)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Icon, AttributeIcon.Flag));
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Icon, AppIcon.Flag));
 
         await UpdateAttributeAsync(organization.Id, ownerId, priorityId, new UpdateAttributeRequest
         {
@@ -183,7 +183,7 @@ public class OrganizationAttributesControllerTests(WebApiTestHost host) : IClass
         });
 
         var priority = (await GetAttributesAsync(organization.Id, ownerId)).Single(x => x.Id == priorityId);
-        Assert.Equal(AttributeIcon.Flag, priority.Icon);
+        Assert.Equal(AppIcon.Flag, priority.Icon);
     }
 
     [Fact]

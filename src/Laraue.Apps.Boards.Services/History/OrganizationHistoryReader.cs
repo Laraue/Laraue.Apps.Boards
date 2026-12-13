@@ -376,7 +376,7 @@ public class OrganizationHistoryReader(
         return result;
     }
 
-    private record AttributeData(string Color, AttributeIcon Icon, AttributeType Type);
+    private record AttributeData(string Color, AppIcon Icon, AttributeType Type);
     private record StatusData(string Color, StatusCategory Category);
     
     private static HistoryItemChange MapChange(

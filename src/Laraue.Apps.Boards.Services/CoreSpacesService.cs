@@ -1,5 +1,6 @@
 ﻿using Laraue.Apps.Boards.Common;
 using Laraue.Apps.Boards.DataAccess;
+using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Core.DataAccess.EFCore.Extensions;
 using Laraue.Core.DateTime.Services.Abstractions;
@@ -18,6 +19,7 @@ public interface ICoreSpacesService
         string key,
         string name,
         string color,
+        AppIcon icon,
         CancellationToken cancellationToken);
     
     Task Update(
@@ -52,6 +54,7 @@ public class CoreSpacesService(
         string key,
         string name,
         string color,
+        AppIcon icon,
         CancellationToken cancellationToken)
     {
         var dateTime = dateTimeProvider.UtcNow;
@@ -61,6 +64,7 @@ public class CoreSpacesService(
             CreatorId = creatorId,
             Name = name,
             Color = color,
+            Icon = icon,
             CreatedAt = dateTime,
             UpdatedAt = dateTime,
             Key = key.ToUpper(),

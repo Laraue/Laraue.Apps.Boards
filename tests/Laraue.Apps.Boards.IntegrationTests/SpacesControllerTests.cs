@@ -44,6 +44,101 @@ public class SpacesControllerTests(WebApiTestHost host) : IClassFixture<WebApiTe
         Assert.True(epic.IsDefault);
     }
 
+    [Fact]
+    public async Task Create_ShouldSaveIcon_WhenIconIsGiven()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+
+        var spaceKey = await _spacesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.Create(
+                new CreateSpaceRequest
+                {
+                    Name = "Space 1",
+                    Color = "#ffffff",
+                    Icon = AppIcon.Rocket,
+                    Key = "SPA",
+                }));
+
+        var spaces = await _spacesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.GetAll());
+        Assert.Equal(AppIcon.Rocket, spaces!.Single(x => x.Key == spaceKey).Icon);
+    }
+
+    [Fact]
+    public async Task Create_ShouldUseStackIcon_WhenIconIsNotGiven()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+
+        var spaceKey = await _spacesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.Create(
+                new CreateSpaceRequest
+                {
+                    Name = "Space 1",
+                    Color = "#ffffff",
+                    Key = "SPA",
+                }));
+
+        var space = await testScope.Database.Spaces.SingleAsyncEF(x => x.Key == spaceKey);
+        Assert.Equal(AppIcon.Stack, space.Icon);
+    }
+
+    [Fact]
+    public async Task Update_ShouldChangeIcon_WhenIconIsGiven()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+        var space = organization.GetSpace(0);
+
+        await _spacesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.Update(
+                space.Key,
+                new UpdateSpaceRequest
+                {
+                    Name = space.Name,
+                    Color = "#ffffff",
+                    Icon = AppIcon.Bug,
+                    NewKey = space.Key,
+                }));
+
+        var saved = await testScope.Database.Spaces.SingleAsyncEF(x => x.Id == space.Id);
+        Assert.Equal(AppIcon.Bug, saved.Icon);
+    }
+
+    [Fact]
+    public async Task Update_ShouldKeepIcon_WhenIconIsNotGiven()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(userId);
+        var space = organization.GetSpace(0);
+        await testScope.Database.Spaces
+            .Where(x => x.Id == space.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.Icon, AppIcon.Cloud));
+
+        await _spacesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.Update(
+                space.Key,
+                new UpdateSpaceRequest
+                {
+                    Name = "Renamed",
+                    Color = "#ffffff",
+                    NewKey = space.Key,
+                }));
+
+        var saved = await testScope.Database.Spaces.AsNoTracking().SingleAsyncEF(x => x.Id == space.Id);
+        Assert.Equal(AppIcon.Cloud, saved.Icon);
+    }
+
     [Theory]
     [InlineData("РОМ")]
     [InlineData("AB1")]

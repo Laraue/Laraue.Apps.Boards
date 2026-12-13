@@ -2022,7 +2022,7 @@ public record IssueListAttributeDto
     public required AttributeType Type { get; set; }
     public required string Value { get; set; }
     public required string Color { get; set; }
-    public required AttributeIcon Icon { get; set; }
+    public required AppIcon Icon { get; set; }
 }
 
 public record SearchIssueDto : IssueListDto
@@ -2308,7 +2308,7 @@ public record DetailIssueAttributeDto
     public required string Name { get; set; }
     public required string Value { get; set; }
     public required string Color { get; set; }
-    public required AttributeIcon Icon { get; set; }
+    public required AppIcon Icon { get; set; }
     public required IssueAttributeListValueDto[] ListValues { get; set; }
 
     /// <summary>
