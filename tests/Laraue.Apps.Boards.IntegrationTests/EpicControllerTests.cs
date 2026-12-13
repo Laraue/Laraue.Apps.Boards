@@ -30,7 +30,6 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
                 new CreateEpicRequest
                 {
                     Name = "Epic 1",
-                    Color = "#fffff1",
                     SpaceKey = spaceKey,
                 }));
 
@@ -40,7 +39,6 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
         
         var epic = epics.First(x => x.Id == epicId);
         Assert.Equal("Epic 1", epic.Name);
-        Assert.Equal("#fffff1", epic.Color);
         Assert.Equal(userId, epic.UserId);
         Assert.True(epic.CreatedAt != default);
         Assert.True(epic.UpdatedAt != default);
@@ -67,7 +65,6 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
                 new CreateEpicRequest
                 {
                     Name = "Epic 1",
-                    Color = "#fffff1",
                     SpaceKey = spaceKey,
                     Statuses = new[]
                     {
@@ -110,7 +107,6 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
                 new CreateEpicRequest
                 {
                     Name = "Epic 1",
-                    Color = "#fffff1",
                     SpaceKey = spaceKey,
                     Statuses = Array.Empty<CreateEpicStatusDto>(),
                 }));
@@ -142,7 +138,6 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
                 new CreateEpicRequest
                 {
                     Name = "Epic 1",
-                    Color = "#fffff1",
                     SpaceKey = spaceKey,
                 }));
         
@@ -167,7 +162,6 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
                 new CreateEpicRequest
                 {
                     Name = "Epic 1",
-                    Color = "#fffff1",
                     SpaceKey = spaceKey,
                 }));
         
@@ -220,7 +214,6 @@ public class EpicControllerTests(WebApiTestHost host) : IClassFixture<WebApiTest
                 new UpdateEpicRequest
                 {
                     Name = "Epic 1",
-                    Color = "#fffff1",
                 }));
         
         var epic = await testScope.Database.Epics.FirstAsyncEF(x => x.Id == epicId);

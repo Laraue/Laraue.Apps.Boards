@@ -348,7 +348,7 @@ public class BoardColumnsSaveTests(WebApiTestHost host) : IClassFixture<WebApiTe
         string name,
         UpdateEpicColumn[]? columns)
     {
-        var request = new UpdateEpicRequest { Name = name, Color = "#121212", Columns = columns };
+        var request = new UpdateEpicRequest { Name = name, Columns = columns };
         return _epicsController
             .WithOrganizationAuthorization(organizationId, userId)
             .Execute(x => x.Update(epicId, request, CancellationToken.None));

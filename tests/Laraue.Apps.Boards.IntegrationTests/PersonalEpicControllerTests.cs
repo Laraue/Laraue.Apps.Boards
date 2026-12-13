@@ -28,14 +28,12 @@ public class PersonalEpicControllerTests(WebApiTestHost host) : IClassFixture<We
                 new CreateEpicRequest
                 {
                     Name = "Epic 1",
-                    Color = "#ffffff",
                     SpaceKey = spaceKey,
                 }));
 
         var epic = await testScope.Database.Epics.FirstAsyncEF(e => e.Id == epicId);
         
         Assert.Equal("Epic 1", epic.Name);
-        Assert.Equal("#ffffff", epic.Color);
         Assert.Equal(userId, epic.UserId);
         Assert.True(epic.CreatedAt != default);
         Assert.True(epic.UpdatedAt != default);
@@ -53,7 +51,7 @@ public class PersonalEpicControllerTests(WebApiTestHost host) : IClassFixture<We
             setup => setup
                 .AddSpace(userId, spaceBuilder =>
                     spaceBuilder
-                        .AddEpic(userId, epicBuilder => epicBuilder.WithName("My Epic").WithColor("#111111"))));
+                        .AddEpic(userId, epicBuilder => epicBuilder.WithName("My Epic"))));
 
         var epicId = organization.Spaces![1].Epics![1].Id;
         
@@ -64,13 +62,11 @@ public class PersonalEpicControllerTests(WebApiTestHost host) : IClassFixture<We
                 new ()
                 {
                     Name = "Epic 1",
-                    Color = "#ffffff",
                 }));
 
         var epic = await testScope.Database.Epics.FirstAsyncEF(e => e.Id == epicId);
         
         Assert.Equal("Epic 1", epic.Name);
-        Assert.Equal("#ffffff", epic.Color);
     }
     
     [Fact]
@@ -89,7 +85,6 @@ public class PersonalEpicControllerTests(WebApiTestHost host) : IClassFixture<We
                 new ()
                 {
                     Name = "Epic 1",
-                    Color = "#ffffff",
                 }));
 
         var epic = await testScope.Database.Epics.FirstAsyncEF(e => e.Id == epicId);
@@ -106,7 +101,7 @@ public class PersonalEpicControllerTests(WebApiTestHost host) : IClassFixture<We
             setup => setup
                 .AddSpace(userId, spaceBuilder =>
                     spaceBuilder
-                        .AddEpic(userId, epicBuilder => epicBuilder.WithName("My Epic").WithColor("#111111")
+                        .AddEpic(userId, epicBuilder => epicBuilder.WithName("My Epic")
                             .AddStatus(s => s.WithName("In Progress"))
                             .AddIssue(userId, 1, issue => issue.WithContent("Issue 1")))));
 
@@ -167,7 +162,7 @@ public class PersonalEpicControllerTests(WebApiTestHost host) : IClassFixture<We
             setup => setup
                 .AddSpace(userId, spaceBuilder =>
                     spaceBuilder
-                        .AddEpic(userId, epicBuilder => epicBuilder.WithName("My Epic").WithColor("#111111"))));
+                        .AddEpic(userId, epicBuilder => epicBuilder.WithName("My Epic"))));
 
         var epicId = organization.GetEpic(1, 1).Id;
         

@@ -75,7 +75,6 @@ public class EpicsService(
                 {
                     Id = x.Id,
                     Name = x.Name,
-                    Color = x.Color,
                     TouchedAt = x.TouchedAt,
                     IsDefault = x.IsDefault,
                     Status = x.Status,
@@ -94,7 +93,6 @@ public class EpicsService(
                 .Where(x => x.Id == request.Id)
                 .Select(x => new
                 {
-                    x.Color,
                     x.Name,
                     Statuses = x.Statuses!
                         .Where(s => s.DeletedAt == null)
@@ -122,7 +120,6 @@ public class EpicsService(
             CanDeleteIssues = accessLevels.CanDeleteIssue,
             CanUpdateIssues = accessLevels.CanUpdateIssue,
             CanCreateIssues = accessLevels.CanCreateIssue,
-            Color = epicData.Color,
             Name = epicData.Name,
             Statuses = epicData.Statuses,
             CanDelete = accessLevels.CanDeleteEpic,
@@ -161,7 +158,6 @@ public class EpicsService(
             spaceId,
             request.AuthData.UserId,
             request.Name,
-            request.Color,
             statuses,
             cancellationToken);
     }
@@ -189,7 +185,6 @@ public class EpicsService(
                         EpicId = x.Id,
                         EpicName = x.Name,
                         SpaceName = x.Space!.Name,
-                        EpicColor = x.Color,
                         Statuses = x.Statuses!
                             .Where(s => s.DeletedAt == null)
                             .OrderBy(s => s.SortOrder)
@@ -232,14 +227,13 @@ public class EpicsService(
             .OrThrowNotFound(string.Format(ErrorMessages.EntityNotFound, "Epic", request.Id))
             .EnsureOrThrowForbidden(a => a.CanUpdateEpic, string.Format(ErrorMessages.EntityNotAccessible, "Epic", request.Id));
 
-        // The name, color, columns and attribute settings are saved together: a failure in any of them changes
+        // The name, columns and attribute settings are saved together: a failure in any of them changes
         // nothing.
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
         await coreEpicsService.Update(
             request.Id,
             upd => upd
-                .SetProperty(x => x.Color, request.Color)
                 .SetProperty(x => x.Name, request.Name),
             cancellationToken);
 
@@ -281,7 +275,6 @@ public record EpicListDto
 {
     public required long Id { get; set; }
     public required string Name { get; set; }
-    public required string? Color { get; set; }
     public required DateTime TouchedAt { get; set; }
     public required bool IsDefault { get; set; }
     public required EpicStatus Status { get; set; }
@@ -296,7 +289,6 @@ public record GetEpicRequest
 public record EpicDto
 {
     public required string Name { get; set; }
-    public required string? Color { get; set; }
     public required EpicColumnDto[] Statuses { get; set; }
     public required bool CanCreateIssues { get; set; }
     public required bool CanDeleteIssues { get; set; }
@@ -340,9 +332,6 @@ public record CreateEpicRequest
     [MaxLength(128)]
     public required string Name { get; set; }
 
-    [MaxLength(7)]
-    public required string Color { get; set; }
-
     /// <summary>
     /// Statuses to create the epic with. Null or empty means the epic is created
     /// with a single default status, same as before this field existed.
@@ -383,7 +372,6 @@ public record EpicStatusesDto
     public required long EpicId { get; set; }
     public required string EpicName { get; set; }
     public required string SpaceName { get; set; }
-    public required string? EpicColor { get; set; }
     public required StatusDto[] Statuses { get; set; }
 }
 
@@ -402,9 +390,6 @@ public record UpdateEpicRequest
     
     [MaxLength(128)]
     public required string Name { get; set; }
-    
-    [MaxLength(7)]
-    public required string Color { get; set; }
 
     /// <summary>
     /// The board's columns in order: one with an id is kept and updated, one without is added, and the others are

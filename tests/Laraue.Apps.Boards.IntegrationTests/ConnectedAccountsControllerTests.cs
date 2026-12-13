@@ -127,7 +127,6 @@ public class ConnectedAccountsControllerTests(WebApiTestHost host) : IClassFixtu
             db.Epics.Add(new Epic
             {
                 Name = "Sprint",
-                Color = "#123456",
                 UserId = personal.OwnerId,
                 SpaceId = personal.SpaceId,
             });

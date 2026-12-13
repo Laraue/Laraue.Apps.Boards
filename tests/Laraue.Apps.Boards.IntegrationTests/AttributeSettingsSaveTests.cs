@@ -451,7 +451,7 @@ public class AttributeSettingsSaveTests(WebApiTestHost host) : IClassFixture<Web
         AttributeSettingsUpdate? attributeSettings,
         string name = "Sprint")
     {
-        var request = new UpdateEpicRequest { Name = name, Color = "#121212", AttributeSettings = attributeSettings };
+        var request = new UpdateEpicRequest { Name = name, AttributeSettings = attributeSettings };
         return _epicsController
             .WithOrganizationAuthorization(organizationId, userId)
             .Execute(x => x.Update(epicId, request, CancellationToken.None));

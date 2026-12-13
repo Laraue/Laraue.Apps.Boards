@@ -80,7 +80,6 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
         var epics = await testScope.Database.Epics.ToListAsyncEF();
         var epic = Assert.Single(epics);
         Assert.Equal("Backlog", epic.Name);
-        Assert.False(string.IsNullOrEmpty(epic.Color));
         Assert.Equal(userId, epic.UserId);
         Assert.Equal(space.Id, epic.SpaceId);
         Assert.True(epic.CreatedAt != default);
