@@ -1194,6 +1194,25 @@ public class IssueMcpServiceTests(WebApiTestHost host) : IClassFixture<WebApiTes
     }
 
     [Fact]
+    public async Task ListSpaces_ShouldExposeIcon_AndGetSpaceToo()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(ownerId);
+        var space = organization.GetSpace(0);
+        await testScope.Database.Spaces
+            .Where(x => x.Id == space.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Icon, AppIcon.Rocket));
+        var authData = AuthDataFor(organization.Id, ownerId);
+
+        var listed = await CreateIssueMcpService(testScope).ListSpaces(authData, CancellationToken.None);
+        var detail = await CreateIssueMcpService(testScope).GetSpace(authData, space.Key, CancellationToken.None);
+
+        Assert.Equal("Rocket", Assert.Single(listed, x => x.Key == space.Key).Icon);
+        Assert.Equal("Rocket", detail.Icon);
+    }
+
+    [Fact]
     public async Task ListSpaces_ShouldExposeCanCreateIssue_BasedOnCallerPermissions()
     {
         using var testScope = host.CreateTestScope();
