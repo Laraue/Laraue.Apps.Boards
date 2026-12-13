@@ -305,7 +305,6 @@ public class PersonalIssuesControllerTests(WebApiTestHost host)  : IClassFixture
                 .AddSpace(userId, s => s
                     .AddEpic(userId, e => e
                         .WithName("Top Epic")
-                        .WithColor("#121212")
                         .AddStatus(st => st
                             .WithName("Beautiful status")
                             .WithColor("#212121"))
@@ -322,7 +321,6 @@ public class PersonalIssuesControllerTests(WebApiTestHost host)  : IClassFixture
         Assert.NotNull(issueDto);
         Assert.Equal("Hi", issueDto.Content);
         Assert.Equal("Top Epic", issueDto.EpicName);
-        Assert.Equal("#121212", issueDto.EpicColor);
         Assert.Equal("Beautiful status", issueDto.StatusName);
         Assert.Equal("#212121", issueDto.StatusColor);
         Assert.Equal("SN", issueDto.Owner.Initials);

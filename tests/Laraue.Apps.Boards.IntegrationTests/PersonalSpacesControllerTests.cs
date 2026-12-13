@@ -155,7 +155,7 @@ public class PersonalSpacesControllerTests(WebApiTestHost host) : IClassFixture<
             setup => setup
                 .AddSpace(userId, spaceBuilder =>
                     spaceBuilder
-                        .AddEpic(userId, epicBuilder => epicBuilder.WithName("My Epic").WithColor("#111111")
+                        .AddEpic(userId, epicBuilder => epicBuilder.WithName("My Epic")
                             .AddStatus(s => s.WithName("In Progress"))
                             .AddIssue(userId, 1))));
         
@@ -170,7 +170,6 @@ public class PersonalSpacesControllerTests(WebApiTestHost host) : IClassFixture<
         var epic = epics.FirstOrDefault(e => e.Id == epicId);
         
         Assert.False(epic!.IsDefault);
-        Assert.Equal("#111111", epic.Color);
     }
     
     [Fact]

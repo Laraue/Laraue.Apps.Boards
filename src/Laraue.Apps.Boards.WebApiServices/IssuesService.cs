@@ -299,7 +299,6 @@ public class IssuesService(
                 .Select(x => new
                 {
                     x.Id,
-                    x.Color,
                     x.Name,
                     x.IsDefault,
                     x.TouchedAt,
@@ -340,7 +339,6 @@ public class IssuesService(
             .Select(category => new EpicSummary
             {
                 Id = category.Key,
-                Color = category.Value.Color,
                 Name = category.Value.Name,
                 TouchedAt = category.Value.TouchedAt,
                 CreatedAt = category.Value.CreatedAt,
@@ -780,7 +778,6 @@ public class IssuesService(
                 StatusId = x.StatusId,
                 StatusName = x.Status!.Epic!.IsDefault ? null : x.Status!.Name,
                 TelegramId = x.Owner!.TelegramId,
-                CategoryColor = x.Status.Epic.Color,
                 CategoryIsDefault = x.Status.Epic.IsDefault,
                 StatusColor = x.Status!.Epic!.IsDefault ? null : x.Status.Color,
                 StatusCategory = x.Status!.Category,
@@ -820,7 +817,6 @@ public class IssuesService(
             EpicName = result.CategoryName,
             StatusId = result.StatusId,
             StatusName = result.StatusName,
-            EpicColor = result.CategoryColor,
             EpicIsDefault = result.CategoryIsDefault,
             StatusColor = result.StatusColor,
             StatusCategory = result.StatusCategory,
@@ -1209,10 +1205,9 @@ public class IssuesService(
             .Where(x => elements.Select(y => y.EpicId).Distinct().Contains(x.Id))
             .ToDictionaryAsyncEF(
                 x => x.Id,
-                x => new NameAndColor
+                x => new EpicNameDto
                 {
                     Name = x.Name,
-                    Color = x.Color,
                 }, ct);
         
         var statuses = await context.Statuses
@@ -2030,7 +2025,7 @@ public record IssueListAttributeDto
 
 public record SearchIssueDto : IssueListDto
 {
-    public required NameAndColor Epic { get; set; }
+    public required EpicNameDto Epic { get; set; }
     public required SearchIssueStatusDto? Status { get; set; }
     public required SpaceNameAndColor Space { get; set; }
     public required bool CanEdit { get; set; }
@@ -2039,6 +2034,11 @@ public record SearchIssueDto : IssueListDto
 public record SearchIssueStatusDto : NameAndColor
 {
     public required StatusCategory Category { get; set; }
+}
+
+public record EpicNameDto
+{
+    public required string Name { get; set; }
 }
 
 public record NameAndColor
@@ -2250,7 +2250,6 @@ public class IssueDetailDto
     public required string? Content { get; set; }
     public required long EpicId { get; set; }
     public required string? EpicName { get; set; }
-    public required string? EpicColor { get; set; }
     /// <summary>
     /// True when the issue sits in its space's backlog (the default epic).
     /// </summary>
@@ -2346,7 +2345,6 @@ public class IssueDetailDtoData
     public required string? Content { get; set; }
     public required long CategoryId { get; set; }
     public required string? CategoryName { get; set; }
-    public required string? CategoryColor { get; set; }
     public required bool CategoryIsDefault { get; set; }
     public required long StatusId { get; set; }
     public required string? StatusName { get; set; }
@@ -2394,7 +2392,6 @@ public record EpicSummary
 {
     public required long Id { get; set; }
     public required string Name { get; set; }
-    public required string? Color { get; set; }
     public required ColumnSummary[] Columns { get; set; }
     public required DateTime TouchedAt { get; set; }
     public required DateTime CreatedAt { get; set; }

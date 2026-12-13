@@ -320,13 +320,6 @@ public class OrganizationHistoryReader(
             .Where(x => long.TryParse(x, out _))
             .Select(long.Parse!);
 
-        var possibleEpicIds = allChanges
-            .Where(x => x.PropertyType == PropertyType.Epic)
-            .SelectMany(x => new[] { x.OldValueId, x.NewValueId })
-            .Distinct()
-            .Where(x => long.TryParse(x, out _))
-            .Select(long.Parse!);
-
         var possibleSpacesIds = allChanges
             .Where(x => x.PropertyType == PropertyType.Space)
             .SelectMany(x => new[] { x.OldValueId, x.NewValueId })
@@ -351,10 +344,6 @@ public class OrganizationHistoryReader(
             .ToArrayAsyncEF(cancellationToken))
             .ToDictionary(x => x.Id, x => new AttributeData(x.Color, x.Icon, x.AttributeType));
 
-        var epicColors = await context.Epics
-            .Where(s => possibleEpicIds.Contains(s.Id))
-            .ToDictionaryAsyncEF(s => s.Id.ToString(), s => s.Color, cancellationToken);
-
         var spaces = await context.Spaces
             .Where(s => possibleSpacesIds.Contains(s.Id))
             .ToDictionaryAsyncEF(s => s.Id.ToString(), s => new SpaceData(s.Color, s.Icon), cancellationToken);
@@ -368,7 +357,6 @@ public class OrganizationHistoryReader(
                     statuses,
                     userColors,
                     attributes,
-                    epicColors,
                     spaces))
             })
             .ToDictionary(x => x.Key, x => x.Changes.ToArray());
@@ -386,7 +374,6 @@ public class OrganizationHistoryReader(
         Dictionary<string, StatusData> statuses,
         Dictionary<string, string> userColors,
         Dictionary<string, AttributeData> attributes,
-        Dictionary<string, string> epicColors,
         Dictionary<string, SpaceData> spaces)
     {
         return item.PropertyType switch
@@ -443,9 +430,7 @@ public class OrganizationHistoryReader(
             PropertyType.Epic => new IssueHistoryEpicChange
             {
                 NewEpicName = item.NewDisplayValue,
-                NewEpicColor = item.NewValueId is not null ? epicColors[item.NewValueId] : null,
                 OldEpicName = item.OldDisplayValue,
-                OldEpicColor = item.OldValueId is not null ? epicColors[item.OldValueId] : null,
             },
             PropertyType.Space => new IssueHistorySpaceChange
             {

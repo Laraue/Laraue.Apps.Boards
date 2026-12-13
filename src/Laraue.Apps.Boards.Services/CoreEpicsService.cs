@@ -16,7 +16,6 @@ public interface ICoreEpicsService
         long spaceId,
         Guid userId,
         string name,
-        string color,
         Status[]? statuses,
         CancellationToken cancellationToken);
     
@@ -44,7 +43,6 @@ public class CoreEpicsService(
         long spaceId,
         Guid userId,
         string name,
-        string color,
         Status[]? statuses,
         CancellationToken cancellationToken)
     {
@@ -54,7 +52,6 @@ public class CoreEpicsService(
         {
             Name = name,
             UserId = userId,
-            Color = color,
             CreatedAt = dateTime,
             UpdatedAt = dateTime,
             TouchedAt = dateTime,

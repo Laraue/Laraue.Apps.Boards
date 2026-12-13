@@ -47,7 +47,6 @@ public static class OnboardingWorkspace
     public const string SpaceKey = "TSK";
 
     // The web app's status colors (laraue-boards STATUS_COLORS), so the board looks like one made in the app.
-    private const string BoardColor = "#4774d4";
     private const string ToDoColor = "#98a2b3";
     private const string InProgressColor = "#4774d4";
     private const string DoneColor = "#489c61";
@@ -146,7 +145,6 @@ public static class OnboardingWorkspace
         space.Epics!.Add(new Epic
         {
             Name = Text(nameof(OnboardingTexts.BoardName)),
-            Color = BoardColor,
             UserId = userId,
             CreatedAt = timestamp,
             UpdatedAt = timestamp,

@@ -174,7 +174,6 @@ public class OrganizationInitializer(
                 var epicEntity = new Epic
                 {
                     Name = epic.EpicName,
-                    Color = epic.EpicColor,
                     CreatedAt = epic.Timestamp,
                     UpdatedAt = epic.Timestamp,
                     TouchedAt = epic.Timestamp,
@@ -582,7 +581,6 @@ public class OrganizationInitializer(
     public class EpicBuilder(Guid creatorId, DateTime timestamp)
     {
         public string EpicName { get; private set; } = "AdditionalEpic";
-        public string EpicColor { get; private set; }  = "#121212";
         public DateTime Timestamp { get; private set; }  = timestamp;
         public Guid CreatorId { get; private set; }  = creatorId;
         public bool IsDefault { get; private set; }
@@ -603,14 +601,7 @@ public class OrganizationInitializer(
 
             return this;
         }
-        
-        public EpicBuilder WithColor(string color)
-        {
-            EpicColor = color;
-
-            return this;
-        }
-        
+                
         public EpicBuilder WithTimestamp(DateTime value)
         {
             Timestamp = value;

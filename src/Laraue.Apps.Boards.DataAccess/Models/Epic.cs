@@ -10,9 +10,6 @@ public class Epic
     [MaxLength(128)]
     public required string Name { get; set; }
     
-    [MaxLength(7)]
-    public required string Color { get; set; }
-    
     public Guid UserId { get; set; }
     public User? User { get; set; }
 

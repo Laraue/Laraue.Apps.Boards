@@ -89,9 +89,7 @@ public enum AttachmentAction
 public record IssueHistoryEpicChange : HistoryItemChange
 {
     public required string? OldEpicName { get; set; }
-    public required string? OldEpicColor { get; set; }
     public required string? NewEpicName { get; set; }
-    public required string? NewEpicColor { get; set; }
 }
 
 public record IssueHistorySpaceChange : HistoryItemChange
