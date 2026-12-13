@@ -840,6 +840,31 @@ public class IssuesControllerTests(WebApiTestHost host)  : IClassFixture<WebApiT
     }
     
     [Fact]
+    public async Task Search_ShouldReturnSpaceIcon_Always()
+    {
+        using var testScope = host.CreateTestScope();
+        var userId = await testScope.CreateUser();
+        var organization = await testScope.InitializeOrganization(
+            userId,
+            o => o.AddIssueToDefaultStatus(userId, issue => issue.WithContent("John")));
+        await testScope.Database.Spaces
+            .Where(x => x.Id == organization.GetSpace(0).Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Icon, AppIcon.Rocket));
+
+        var issuesResult = await _issuesController
+            .WithOrganizationAuthorization(organization.Id, userId)
+            .Execute(x => x.Search(
+                new SearchRequest
+                {
+                    SearchString = "jo",
+                    Page = 0,
+                    PerPage = 10,
+                }));
+
+        Assert.Equal(AppIcon.Rocket, Assert.Single(issuesResult!.Data).Space.Icon);
+    }
+
+    [Fact]
     public async Task User_ShouldSearchIssues_WhenSoftDeletedSpaceSharesKeyWithLiveSpace()
     {
         using var testScope = host.CreateTestScope();

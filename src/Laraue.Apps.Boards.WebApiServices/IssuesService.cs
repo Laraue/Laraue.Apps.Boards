@@ -790,6 +790,7 @@ public class IssuesService(
                 SpaceKey = x.Status.Epic.Space.Key,
                 SpaceName = x.Status.Epic.Space.Name,
                 SpaceColor = x.Status.Epic.Space.Color,
+                SpaceIcon = x.Status.Epic.Space.Icon,
                 CreatedVia = x.CreatedVia,
                 CreatedByApiKeyName = x.CreatedByApiKey != null ? x.CreatedByApiKey.Name : null,
             })
@@ -829,6 +830,7 @@ public class IssuesService(
             SpaceKey = result.SpaceKey,
             SpaceName = result.SpaceName,
             SpaceColor = result.SpaceColor,
+            SpaceIcon = result.SpaceIcon,
             Attachments = media,
             Links = await issueLinksReader.GetLinks(
                 issueId,
@@ -1196,10 +1198,11 @@ public class IssuesService(
             .Where(x => spaceKeys.Contains(x.Key))
             .ToDictionaryAsyncEF(
                 x => x.Key,
-                x => new NameAndColor
+                x => new SpaceNameAndColor
                 {
                     Name = x.Name,
                     Color = x.Color,
+                    Icon = x.Icon,
                 }, ct);
         
         var epics = await context.Epics
@@ -2029,7 +2032,7 @@ public record SearchIssueDto : IssueListDto
 {
     public required NameAndColor Epic { get; set; }
     public required SearchIssueStatusDto? Status { get; set; }
-    public required NameAndColor Space { get; set; }
+    public required SpaceNameAndColor Space { get; set; }
     public required bool CanEdit { get; set; }
 }
 
@@ -2042,6 +2045,11 @@ public record NameAndColor
 {
     public required string Name { get; set; }
     public required string Color { get; set; }
+}
+
+public record SpaceNameAndColor : NameAndColor
+{
+    public required AppIcon Icon { get; set; }
 }
 
 public record DeleteIssueRequest
@@ -2254,6 +2262,7 @@ public class IssueDetailDto
     public required string SpaceKey { get; set; }
     public required string SpaceName { get; set; }
     public required string SpaceColor { get; set; }
+    public required AppIcon SpaceIcon { get; set; }
     public required bool CanEdit { get; set; }
     public required string Key { get; set; }
     public required DetailIssueAttributeDto[] AttributeValues { get; set; }
@@ -2349,6 +2358,7 @@ public class IssueDetailDtoData
     public required string SpaceKey { get; set; }
     public required string SpaceName { get; set; }
     public required string SpaceColor { get; set; }
+    public required AppIcon SpaceIcon { get; set; }
     public required IssueCreatedVia CreatedVia { get; set; }
     public required string? CreatedByApiKeyName { get; set; }
 }

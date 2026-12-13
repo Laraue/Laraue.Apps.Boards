@@ -98,8 +98,10 @@ public record IssueHistorySpaceChange : HistoryItemChange
 {
     public required string? OldSpaceName { get; set; }
     public required string? OldSpaceColor { get; set; }
+    public required AppIcon? OldSpaceIcon { get; set; }
     public required string? NewSpaceName { get; set; }
     public required string? NewSpaceColor { get; set; }
+    public required AppIcon? NewSpaceIcon { get; set; }
 }
 
 /// <summary>

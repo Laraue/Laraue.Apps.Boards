@@ -506,7 +506,7 @@ public class CoreOrganizationsService(
     {
         return await context.ActiveSpaces()
             .Where(x => x.OrganizationId == organizationId)
-            .Select(x => new PermittableSpace(x.Key, x.Name, x.Color))
+            .Select(x => new PermittableSpace(x.Key, x.Name, x.Color, x.Icon))
             .ToArrayAsyncEF(cancellationToken);
     }
     
@@ -849,7 +849,7 @@ public record DirectSpaceAccessLevel
     public bool CanDeleteIssues { get; set; }
 }
 
-public record PermittableSpace(string Key, string Name, string Color);
+public record PermittableSpace(string Key, string Name, string Color, AppIcon Icon);
 
 public record CreateOrganizationResponse
 {
