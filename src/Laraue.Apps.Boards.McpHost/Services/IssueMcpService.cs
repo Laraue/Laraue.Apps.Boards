@@ -457,10 +457,10 @@ public sealed record IssueLinkSummary(
 /// permission table), so it's the same flag regardless of which status within the space is
 /// eventually chosen.
 /// </summary>
-public sealed record SpaceSummary(string Key, string Name, bool CanCreateIssue);
+public sealed record SpaceSummary(string Key, string Name, string Icon, bool CanCreateIssue);
 
 /// <summary>A space with its description and links, as returned by <see cref="IIssueMcpService.GetSpace"/>.</summary>
-public sealed record SpaceDetail(string Key, string Name, string? Description, IReadOnlyList<SpaceLinkSummary> Links);
+public sealed record SpaceDetail(string Key, string Name, string Icon, string? Description, IReadOnlyList<SpaceLinkSummary> Links);
 
 /// <summary>One of a space's links to something outside Boards, with what it is.</summary>
 public sealed record SpaceLinkSummary(string Url, string Description);
@@ -1291,7 +1291,7 @@ public class IssueMcpService(
 
         var space = await context.Spaces
             .Where(x => x.Id == spaceId)
-            .Select(x => new { x.Key, x.Name, x.Description })
+            .Select(x => new { x.Key, x.Name, x.Icon, x.Description })
             .FirstAsyncEF(cancellationToken);
 
         var links = await context.SpaceLinks
@@ -1300,7 +1300,7 @@ public class IssueMcpService(
             .Select(x => new SpaceLinkSummary(x.Url, x.Description))
             .ToListAsyncEF(cancellationToken);
 
-        return new SpaceDetail(space.Key, space.Name, space.Description, links);
+        return new SpaceDetail(space.Key, space.Name, space.Icon.ToString(), space.Description, links);
     }
 
     public async Task<IReadOnlyList<SpaceSummary>> ListSpaces(
@@ -1310,7 +1310,7 @@ public class IssueMcpService(
         var spaces = await accessService.GetAvailableSpaces(
             authData,
             items => items
-                .Select(x => new { x.Key, x.Name })
+                .Select(x => new { x.Key, x.Name, x.Icon })
                 .ToListAsyncEF(cancellationToken),
             includeDeleted: false,
             cancellationToken);
@@ -1321,7 +1321,7 @@ public class IssueMcpService(
             cancellationToken)).ToHashSet();
 
         return spaces
-            .Select(x => new SpaceSummary(x.Key, x.Name, spaceKeysWithCreate.Contains(x.Key)))
+            .Select(x => new SpaceSummary(x.Key, x.Name, x.Icon.ToString(), spaceKeysWithCreate.Contains(x.Key)))
             .ToList();
     }
 
