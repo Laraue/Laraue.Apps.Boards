@@ -23,7 +23,7 @@ public class Space
     /// The icon the interface shows for the space (BRD-425), from the set shared with attributes. Spaces created
     /// before the icon could be chosen have <see cref="AppIcon.Stack"/>.
     /// </summary>
-    public AppIcon Icon { get; set; } = AppIcon.Stack;
+    public AppIcon Icon { get; set; }
 
     /// <summary>
     /// Markdown overview of the space - what it is, how its work is organized - for people on the space page and for the
