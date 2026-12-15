@@ -23,7 +23,7 @@ public class TelegramBotClientMockFactory
         var botClientMock = new Mock<ITelegramBotClient>();
 
         botClientMock.Setup(x => x.SendRequest(It.IsAny<GetMeRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new User
+            .ReturnsAsync(new BotFullInfo
             {
                 Id = 1,
                 IsBot = true,

@@ -1329,7 +1329,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Equal("Reply to the message you want to save and send /save again.", request.Text);
         // Group errors are ephemeral (Bot API 10.2's receiver_user_id) - only the sender should
         // see them, not the whole chat.
-        Assert.Equal(AdminUser.Id, request.ReceiverUserId);
+        Assert.Equal(AdminUser.Id, request.EphemeralMessageParameters?.ReceiverUserId);
     }
 
     [Fact]
@@ -1352,7 +1352,7 @@ public class TelegramHostTests : TelegramIntegrationTest
 
         var request = host.Requests().Single<SendMessageRequest>();
         Assert.Equal("Reply to the message you want to save and send /save again.", request.Text);
-        Assert.Null(request.ReceiverUserId);
+        Assert.Null(request.EphemeralMessageParameters?.ReceiverUserId);
     }
 
     [Fact]
@@ -5022,7 +5022,7 @@ public class TelegramHostTests : TelegramIntegrationTest
         Assert.Equal("Reply to the message you want info about and send /info again.", request.Text);
         // Group errors are ephemeral (Bot API 10.2's receiver_user_id) - only the sender should
         // see them, not the whole chat.
-        Assert.Equal(AdminUser.Id, request.ReceiverUserId);
+        Assert.Equal(AdminUser.Id, request.EphemeralMessageParameters?.ReceiverUserId);
     }
 
     [Fact]

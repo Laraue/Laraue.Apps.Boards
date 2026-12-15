@@ -6,7 +6,7 @@
     <PackageProjectUrl>https://github.com/win7user10/Laraue.Apps.StructuredMessages</PackageProjectUrl>
     <!-- Designate all projects as non-package projects by default -->
     <IsPackable>false</IsPackable>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
@@ -16,25 +16,25 @@
   </PropertyGroup>
   
   <PropertyGroup>
-    <LaraueTelegramNetVersion>6.1.2</LaraueTelegramNetVersion>
+    <LaraueTelegramNetVersion>7.0.0</LaraueTelegramNetVersion>
     <LaraueIdentityInternalContractsVersion>0.0.11</LaraueIdentityInternalContractsVersion>
     <GrpcNetClientFactoryVersion>2.66.0</GrpcNetClientFactoryVersion>
-    <LaraueGrpcVersion>0.0.3</LaraueGrpcVersion>
+    <LaraueGrpcVersion>0.1.0</LaraueGrpcVersion>
     <LaraueInterpreterMarkdownVersion>0.2.1</LaraueInterpreterMarkdownVersion>
     <LaraueBillingInternalContractsVersion>0.0.10</LaraueBillingInternalContractsVersion>
     <LaraueFeedbackInternalContractsVersion>0.0.2</LaraueFeedbackInternalContractsVersion>
     <LaraueStorageInternalContractsVersion>0.0.1</LaraueStorageInternalContractsVersion>
-    <LaraueCoreDataAccessVersion>10.8.0</LaraueCoreDataAccessVersion>
-    <LaraueCoreExceptionsVersion>10.5.0</LaraueCoreExceptionsVersion>
-    <LaraueCoreDateTimeVersion>10.0.0</LaraueCoreDateTimeVersion>
-    <LaraueCoreTestingVersion>10.3.0</LaraueCoreTestingVersion>
-    <EfCoreVersion>10.0.0</EfCoreVersion>
-    <NpgsqlEfCoreVersion>10.0.0</NpgsqlEfCoreVersion>
-    <EfCoreNamingConventionsVersion>10.0.1</EfCoreNamingConventionsVersion>
-    <TelegramBotVersion>22.7.0</TelegramBotVersion>
-    <MicrosoftJwtAuthenticationVersion>10.0.0</MicrosoftJwtAuthenticationVersion>
+    <LaraueCoreDataAccessVersion>11.0.0</LaraueCoreDataAccessVersion>
+    <LaraueCoreExceptionsVersion>11.0.0</LaraueCoreExceptionsVersion>
+    <LaraueCoreDateTimeVersion>11.0.0</LaraueCoreDateTimeVersion>
+    <LaraueCoreTestingVersion>11.0.0</LaraueCoreTestingVersion>
+    <EfCoreVersion>11.0.1</EfCoreVersion>
+    <NpgsqlEfCoreVersion>11.0.0</NpgsqlEfCoreVersion>
+    <EfCoreNamingConventionsVersion>11.0.0</EfCoreNamingConventionsVersion>
+    <TelegramBotVersion>22.10.5.2</TelegramBotVersion>
+    <MicrosoftJwtAuthenticationVersion>11.0.1</MicrosoftJwtAuthenticationVersion>
     <GoogleApisAuthVersion>1.76.0</GoogleApisAuthVersion>
-    <MicrosoftOpenApiVersion>10.0.12</MicrosoftOpenApiVersion>
+    <MicrosoftOpenApiVersion>11.0.1</MicrosoftOpenApiVersion>
     <OpenTelemetryExtensionsHostingVersion>1.18.0</OpenTelemetryExtensionsHostingVersion>
     <OpenTelemetryExporterPrometheusAspNetCoreVersion>1.18.0-beta.1</OpenTelemetryExporterPrometheusAspNetCoreVersion>
     <OpenTelemetryInstrumentationAspNetCoreVersion>1.18.0</OpenTelemetryInstrumentationAspNetCoreVersion>
