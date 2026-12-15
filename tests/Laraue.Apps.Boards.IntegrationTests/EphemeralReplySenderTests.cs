@@ -21,13 +21,13 @@ public class EphemeralReplySenderTests
 
         botClientMock
             .Setup(x => x.SendRequest(
-                It.Is<SendMessageRequest>(r => r.ReceiverUserId != null),
+                It.Is<SendMessageRequest>(r => r.EphemeralMessageParameters != null && r.EphemeralMessageParameters.ReceiverUserId != null),
                 It.IsAny<CancellationToken>()))
             .ThrowsAsync(new ApiRequestException(apiErrorMessage, 400));
 
         botClientMock
             .Setup(x => x.SendRequest(
-                It.Is<SendMessageRequest>(r => r.ReceiverUserId == null),
+                It.Is<SendMessageRequest>(r => (r.EphemeralMessageParameters == null || r.EphemeralMessageParameters.ReceiverUserId == null)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Message());
 
@@ -48,7 +48,7 @@ public class EphemeralReplySenderTests
         // answer regardless of the specific failure reason.
         botClientMock.Verify(
             x => x.SendRequest(
-                It.Is<SendMessageRequest>(r => r.ReceiverUserId == null && r.Text == "notice text"),
+                It.Is<SendMessageRequest>(r => (r.EphemeralMessageParameters == null || r.EphemeralMessageParameters.ReceiverUserId == null) && r.Text == "notice text"),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

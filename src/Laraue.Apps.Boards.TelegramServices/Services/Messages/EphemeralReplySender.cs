@@ -32,7 +32,7 @@ public class EphemeralReplySender(ITelegramBotClient client, ILogger<EphemeralRe
             await client.SendMessage(
                 triggeringMessage.Chat.Id,
                 text,
-                receiverUserId: receiverUserId,
+                ephemeralMessageParameters: receiverUserId is { } id ? (EphemeralMessageParameters)id : null,
                 cancellationToken: cancellationToken);
         }
         catch (ApiRequestException ex) when (receiverUserId is not null)
