@@ -142,7 +142,9 @@ public class CoreUserService(
         SignUpVia signUpVia,
         CancellationToken cancellationToken)
     {
-        context.Database.EnsureTransactionStarted();
+        // Two chats of one new user can be handled at once. A concurrent MERGE doesn't see the other one's row
+        // and fails on the unique index, so the registrations of one account run one after another.
+        await context.Database.PgAdvisoryXactLock($"telegram-user-{profile.TelegramId}", cancellationToken);
 
         var timestamp = dateTimeProvider.UtcNow;
 
@@ -165,7 +167,7 @@ public class CoreUserService(
 
         if (insertedCount == 0)
         {
-            // Lost a race with a concurrent registration of the same Telegram account.
+            // Registered already, e.g. by a concurrent call that held the lock before this one.
             return await context.Users
                 .Where(x => x.TelegramId == profile.TelegramId)
                 .Select(x => x.Id)
