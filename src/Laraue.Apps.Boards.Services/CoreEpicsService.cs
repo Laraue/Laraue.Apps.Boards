@@ -122,7 +122,7 @@ public class CoreEpicsService(
         var defaultEpic = await context.ActiveEpics()
             .Where(x => x.Id == request.Id)
             .Select(x => x.Space!)
-            .Select(o => o.Epics!.First(y => y.IsDefault))
+            .Select(o => o.Epics!.OrderBy(y => y.Id).First(y => y.IsDefault))
             .Select(e => new
             {
                 EpicId = e.Id,
