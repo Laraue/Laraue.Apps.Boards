@@ -142,7 +142,7 @@ public class CoreUserService(
         SignUpVia signUpVia,
         CancellationToken cancellationToken)
     {
-        context.Database.EnsureTransactionStarted();
+        await context.Database.LockTelegramUser(profile.TelegramId, cancellationToken);
 
         var timestamp = dateTimeProvider.UtcNow;
 
@@ -165,7 +165,7 @@ public class CoreUserService(
 
         if (insertedCount == 0)
         {
-            // Lost a race with a concurrent registration of the same Telegram account.
+            // Registered already, e.g. by a concurrent call that held the lock before this one.
             return await context.Users
                 .Where(x => x.TelegramId == profile.TelegramId)
                 .Select(x => x.Id)

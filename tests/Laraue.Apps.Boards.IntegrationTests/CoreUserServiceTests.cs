@@ -1,3 +1,4 @@
+using Laraue.Apps.Boards.DataAccess.Enums;
 using Laraue.Apps.Boards.DataAccess.Models;
 using Laraue.Apps.Boards.IntegrationTests.Infrastructure;
 using Laraue.Apps.Boards.Services;
@@ -9,6 +10,29 @@ namespace Laraue.Apps.Boards.IntegrationTests;
 [Collection("IntegrationTest")]
 public class CoreUserServiceTests(WebApiTestHost host) : IClassFixture<WebApiTestHost>
 {
+    [Fact]
+    public async Task CreateIfTelegramIdNotExists_ShouldCreateOneUser_WhenCalledConcurrentlyForOneTelegramId()
+    {
+        // Its own scope each, as two chats of one new user processed at once: separate connections.
+        var scopes = Enumerable.Range(0, 5).Select(_ => host.CreateTestScope()).ToList();
+        var profile = new TelegramUserProfile(7_000_001, "parallel", "Parallel", null, "en");
+
+        try
+        {
+            var userIds = await Task.WhenAll(scopes.Select(scope => Task.Run(() => scope.Services
+                .GetRequiredService<ICoreUserService>()
+                .SignUpAsync(scope.Database, profile, SignUpVia.Bot))));
+
+            var userId = Assert.Single(userIds.Distinct());
+            Assert.Equal(1, await scopes[0].Database.Users.CountAsync(x => x.TelegramId == 7_000_001));
+            Assert.Equal(1, await scopes[0].Database.Organizations.CountAsync(x => x.OwnerId == userId));
+        }
+        finally
+        {
+            scopes.ForEach(scope => scope.Dispose());
+        }
+    }
+
     [Fact]
     public async Task CreateIfGoogleSubjectNotExists_ShouldCreateGoogleOnlyUser_WhenGoogleSubjectIsNew()
     {

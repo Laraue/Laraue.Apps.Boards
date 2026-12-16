@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(EfCoreVersion)" />
-    <PackageReference Include="Laraue.Telegram.NET.UpdatesQueue.EFCore" Version="$(LaraueTelegramNetVersion)" />
+    <PackageReference Include="Laraue.Telegram.NET.UpdatesQueue.EFCore.PostgreSql" Version="$(LaraueTelegramNetVersion)" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="$(NpgsqlEfCoreVersion)" />
   </ItemGroup>
   <ItemGroup>

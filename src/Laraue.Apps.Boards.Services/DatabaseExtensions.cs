@@ -71,6 +71,18 @@ public static class DatabaseExtensions
     }
 
     /// <summary>
+    /// Serializes the registrations of a Telegram account until the transaction ends. Two chats of one new user can
+    /// be handled at once, and a concurrent MERGE doesn't see the other one's row and fails on the unique index.
+    /// </summary>
+    public static Task LockTelegramUser(
+        this DatabaseFacade facade,
+        long telegramId,
+        CancellationToken cancellationToken = default)
+    {
+        return facade.PgAdvisoryXactLock($"telegram-user-{telegramId}", cancellationToken);
+    }
+
+    /// <summary>
     /// Locks the matching users (<c>SELECT ... FOR UPDATE</c>) until the transaction ends. Rows are locked in
     /// id order so two transactions locking overlapping sets of users can't deadlock.
     /// </summary>

@@ -13,7 +13,7 @@ using Laraue.Telegram.NET.Core.Middleware;
 using Laraue.Telegram.NET.Core.Routing.Middleware;
 using Laraue.Telegram.NET.Localization;
 using Laraue.Telegram.NET.Localization.Extensions;
-using Laraue.Telegram.NET.UpdatesQueue.EFCore.Extensions;
+using Laraue.Telegram.NET.UpdatesQueue.EFCore.PostgreSql.Extensions;
 
 namespace Laraue.Apps.Boards.TelegramHost;
 
@@ -47,7 +47,7 @@ public static class WebApplicationBuilderExtensions
             
             builder.Services
                 .AddTelegramCore()
-                .AddEfCoreUpdatesQueue<DatabaseContext>()
+                .AddEfCorePostgreSqlUpdatesQueue<DatabaseContext>()
                 .AddTelegramMiddleware<HandleExceptionsMiddleware>()
                 .AddTelegramMiddleware<AutoCallbackResponseMiddleware>()
                 .AddTelegramMiddleware<TouchUserMiddleware>()
