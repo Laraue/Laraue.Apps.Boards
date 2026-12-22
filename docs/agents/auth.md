@@ -66,7 +66,7 @@ dynamically registered client, and both would bring token tables next to `ApiKey
   `/.well-known/oauth-authorization-server` (`OAuthMetadataController`). nginx passes both well-known paths unchanged.
 - **Clients**: identified by Client ID Metadata Documents (CIMD) - the `client_id` is the URL of a JSON document on
   the client's own host. `OAuth:AllowedClientIds` contains trusted `client_id` URL prefixes (WebApiHost:
-  `https://claude.ai/oauth/`, `https://chatgpt.com/oauth`). `OAuthClientMetadataFetcher` accepts a `client_id` that
+  `https://claude.ai/oauth/`, `https://chatgpt.com/oauth`, `https://antigravity.google/oauth/`). `OAuthClientMetadataFetcher` accepts a `client_id` that
   starts with one of them, then fetches the document with a typed `HttpClient` (5 s / 5 KB, no redirects, cached by
   `Cache-Control` within 1 min - 1 h). This supports Codex's rotating per-login callback IDs. Other prefixes require a
   config change. No
