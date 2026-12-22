@@ -589,6 +589,38 @@ public class OrganizationControllerTests(WebApiTestHost host) : IClassFixture<We
     }
 
     [Fact]
+    public async Task User_ShouldNotViewDeletedOrganization_WhenOrganizationIsDeleted()
+    {
+        using var testScope = host.CreateTestScope();
+        var ownerId = await testScope.CreateUser();
+        var memberId = await testScope.CreateUser();
+
+        var deletedOrganization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(memberId));
+        var keptOrganization = await testScope.InitializeOrganization(ownerId, org => org
+            .AddUser(memberId));
+
+        await _adminOrganizationsController
+            .WithUserAuthorization(ownerId)
+            .Execute(x => x.Delete(deletedOrganization.Id));
+
+        foreach (var userId in new[] { ownerId, memberId })
+        {
+            var organizations = await _organizationsController
+                .WithUserAuthorization(userId)
+                .Execute(x => x.GetOrganizations());
+
+            Assert.Equal(keptOrganization.Id, Assert.Single(organizations!).Id);
+        }
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() => _organizationsController
+            .WithOrganizationAuthorization(deletedOrganization.Id, ownerId)
+            .Execute(x => x.GetOrganization()));
+
+        Assert.Equal(HttpStatusCode.NotFound, exception.StatusCode);
+    }
+
+    [Fact]
     public async Task User_ShouldDeleteOrganization_WhenHasAccess()
     {
         using var testScope = host.CreateTestScope();

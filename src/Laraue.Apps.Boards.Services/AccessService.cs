@@ -209,7 +209,8 @@ public class AccessService(DatabaseContext context) : IAccessService
     public Task<T> GetOrganizations<T>(Guid userId, Func<IQueryable<OrganizationUser>, Task<T>> map)
     {
         var query = context.ActiveOrganizationUsers()
-            .Where(x => x.UserId == userId);
+            .Where(x => x.UserId == userId)
+            .Where(x => x.Organization!.DeletedAt == null);
 
         return map(query);
     }
