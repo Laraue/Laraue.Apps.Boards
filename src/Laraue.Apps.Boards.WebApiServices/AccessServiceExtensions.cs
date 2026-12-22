@@ -19,10 +19,7 @@ public static class AccessServiceExtensions
             return accessService.GetOrganizations(
                 userId,
                 organizationUsers => organizationUsers
-                    .AnyAsync(
-                        x => x.OrganizationId == organizationId
-                            && x.Organization!.DeletedAt == null,
-                        cancellationToken));
+                    .AnyAsync(x => x.OrganizationId == organizationId, cancellationToken));
         }
     }
 }
